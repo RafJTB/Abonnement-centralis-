@@ -1,0 +1,54 @@
+import Dexie, { type EntityTable } from 'dexie';
+import { DEFAULT_CATEGORIES, type Category, type Subscription } from '../domain/model';
+import { DEFAULT_ALERT_SETTINGS, type AlertSettings } from '../domain/alerts';
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export interface Settings {
+  key: 'app';
+  theme: ThemePreference;
+  alerts: AlertSettings;
+  /** Date (ISO complète) du dernier export, pour rappeler de sauvegarder. */
+  lastBackupAt?: string;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  key: 'app',
+  theme: 'system',
+  alerts: DEFAULT_ALERT_SETTINGS,
+};
+
+export class AppDB extends Dexie {
+  subscriptions!: EntityTable<Subscription, 'id'>;
+  categories!: EntityTable<Category, 'id'>;
+  settings!: EntityTable<Settings, 'key'>;
+
+  constructor(name = 'abonnements') {
+    super(name);
+    // Seuls les champs indexés sont listés ; les autres sont stockés tels quels.
+    this.version(1).stores({
+      subscriptions: 'id, name, status, categoryId, updatedAt',
+      categories: 'id, name',
+      settings: 'key',
+    });
+    this.on('populate', async (tx) => {
+      await tx.table('categories').bulkAdd(DEFAULT_CATEGORIES);
+      await tx.table('settings').add(DEFAULT_SETTINGS);
+    });
+  }
+}
+
+export const db = new AppDB();
+
+/**
+ * Demande au navigateur de ne pas effacer les données en cas de manque d'espace
+ * (important sur iOS/Safari). Sans effet si l'API n'existe pas.
+ */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    if (navigator.storage?.persisted && (await navigator.storage.persisted())) return true;
+    return (await navigator.storage?.persist?.()) ?? false;
+  } catch {
+    return false;
+  }
+}
