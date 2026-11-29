@@ -17,6 +17,7 @@ import { repo, useAppData, useToday } from './hooks/useData';
 import { useHoverGlow } from './hooks/useHoverGlow';
 import { useRoute } from './hooks/useRoute';
 import { useTheme } from './hooks/useTheme';
+import { usePwaUpdate } from './hooks/usePwa';
 import { TabBar } from './ui/TabBar';
 import { ToastProvider, useToast } from './ui/Toast';
 
@@ -32,6 +33,25 @@ function Shell() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const pwa = usePwaUpdate();
+
+  useEffect(() => {
+    if (pwa.needRefresh) {
+      toast({ message: 'Nouvelle version disponible', actionLabel: 'Mettre à jour', onAction: pwa.apply, duration: 10 * 60_000 });
+    } else if (pwa.offlineReady) {
+      toast({ message: 'L’appli fonctionne maintenant hors ligne', duration: 4000 });
+      pwa.dismiss();
+    }
+  }, [pwa.needRefresh, pwa.offlineReady]); 
+
+  // Raccourci « Ajouter » de l'icône installée (#/ajouter)
+  useEffect(() => {
+    if (window.location.hash === '#/ajouter') {
+      go('accueil');
+      setEditingId(null);
+      setFormOpen(true);
+    }
+  }, [go]);
   const alerts = useMemo(() => computeAlerts(subs, today, settings.alerts), [subs, today, settings.alerts]);
 
   const doExportCalendar = async () => {

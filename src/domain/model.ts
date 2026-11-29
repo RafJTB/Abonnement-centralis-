@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { f, objectSchema } from './validate';
 import { isValidISODate, type ISODate } from './dates';
 import { MAX_PRICE_CENTS, type Cents } from './money';
 
@@ -109,14 +109,8 @@ export const FALLBACK_CATEGORY_ID = 'cat-autre';
 /* Schémas de validation (formulaire, import, base)                    */
 /* ------------------------------------------------------------------ */
 
-const isoDate = z.string().refine(isValidISODate, { message: 'Date invalide (AAAA-MM-JJ attendu)' });
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .optional()
-    .transform((v) => (v ? v : undefined));
+const isoDate = f.refine(f.string(), isValidISODate, 'Date invalide (AAAA-MM-JJ attendu)');
+const optionalText = (max: number) => f.optional(f.string({ trim: true, max }), { emptyToUndefined: true });
 
 /** N'accepte que des liens http(s) : bloque javascript:, data:, etc. */
 export function isSafeUrl(value: string): boolean {
@@ -128,51 +122,40 @@ export function isSafeUrl(value: string): boolean {
   }
 }
 
-export const periodSchema = z.object({
-  unit: z.enum(['week', 'month', 'year']),
-  every: z.number().int().min(1).max(52),
-});
-
 /** Détecte un numéro de carte (13 à 19 chiffres, espaces/tirets tolérés). */
 export function looksLikeCardNumber(value: string): boolean {
   return /(?:\d[ -]?){13,19}/.test(value);
 }
 
-export const subscriptionSchema = z
-  .object({
-    id: z.string().min(1).max(100),
-    name: z.string().trim().min(1, 'Le nom est obligatoire').max(80),
-    priceCents: z.number().int().min(0).max(MAX_PRICE_CENTS),
-    period: periodSchema,
-    anchorDate: isoDate,
-    startDate: isoDate.optional(),
-    categoryId: z.string().min(1),
-    paymentLabel: optionalText(40).refine((v) => !v || !looksLikeCardNumber(v), {
-      message: 'Indique seulement un libellé, jamais un numéro de carte',
-    }),
-    trialEndDate: isoDate.optional(),
-    cancelUrl: optionalText(2000).refine((v) => !v || isSafeUrl(v), {
-      message: 'Lien invalide (doit commencer par https://)',
-    }),
-    note: optionalText(1000),
-    status: z.enum(['active', 'paused', 'cancelled']),
-    pausedAt: isoDate.optional(),
-    cancelledAt: isoDate.optional(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
-  })
-  .transform((s) => {
-    // Supprime les clés à undefined pour garder des objets propres en base
-    const out = { ...s } as Record<string, unknown>;
-    for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
-    return out as unknown as Subscription;
-  });
+const periodField = f.object({
+  unit: f.oneOf(['week', 'month', 'year'] as const),
+  every: f.int({ min: 1, max: 52 }),
+});
 
-export const categorySchema = z.object({
-  id: z.string().min(1).max(100),
-  name: z.string().trim().min(1).max(40),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-  icon: z.string().min(1).max(30),
+export const subscriptionSchema = objectSchema<Subscription>({
+  id: f.string({ min: 1, max: 100 }),
+  name: f.string({ trim: true, min: 1, max: 80, message: 'Le nom est obligatoire' }),
+  priceCents: f.int({ min: 0, max: MAX_PRICE_CENTS }),
+  period: periodField,
+  anchorDate: isoDate,
+  startDate: f.optional(isoDate),
+  categoryId: f.string({ min: 1 }),
+  paymentLabel: f.refine(optionalText(40), (v) => !v || !looksLikeCardNumber(v as string), 'Indique seulement un libellé, jamais un numéro de carte'),
+  trialEndDate: f.optional(isoDate),
+  cancelUrl: f.refine(optionalText(2000), (v) => !v || isSafeUrl(v as string), 'Lien invalide (doit commencer par https://)'),
+  note: optionalText(1000),
+  status: f.oneOf(['active', 'paused', 'cancelled'] as const),
+  pausedAt: f.optional(isoDate),
+  cancelledAt: f.optional(isoDate),
+  createdAt: f.string(),
+  updatedAt: f.string(),
+});
+
+export const categorySchema = objectSchema<Category>({
+  id: f.string({ min: 1, max: 100 }),
+  name: f.string({ trim: true, min: 1, max: 40 }),
+  color: f.refine(f.string(), (v) => /^#[0-9a-fA-F]{6}$/.test(v as string), 'Couleur invalide'),
+  icon: f.string({ min: 1, max: 30 }),
 });
 
 export function newId(): string {

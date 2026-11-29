@@ -5,6 +5,7 @@ import { parseExportJSON, type ParsedImport } from '../../domain/io/json';
 import type { Category, Subscription } from '../../domain/model';
 import { requestPersistentStorage, type Settings as AppSettings, type ThemePreference } from '../../db/db';
 import { repo } from '../../hooks/useData';
+import { useInstall } from '../../hooks/usePwa';
 import { isSample } from '../../demo/sampleData';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Sheet } from '../../ui/Sheet';
@@ -42,6 +43,8 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [catsOpen, setCatsOpen] = useState(false);
+  const [iosHelp, setIosHelp] = useState(false);
+  const install = useInstall();
   const [delays, setDelays] = useState(settings.alerts);
   useEffect(() => setDelays(settings.alerts), [settings.alerts]);
   const setDelay = (k: 'trialDays' | 'renewalDays', v: number) => {
@@ -167,6 +170,32 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
           </div>
         </div>
       </section>
+
+      {!install.installed && (install.canPrompt || install.needsManualSteps) && (
+        <section className="settings-group" aria-labelledby="s-app">
+          <h2 id="s-app" className="group-title">Application</h2>
+          <div className="glass settings-card list">
+            <button
+              type="button"
+              className="setting"
+              onClick={async () => {
+                if (install.canPrompt) {
+                  if (await install.prompt()) toast({ message: 'Appli installée' });
+                } else setIosHelp(true);
+              }}
+            >
+              <span className="sq sm" style={{ background: 'linear-gradient(145deg,#8b93ff,#7c3aed)' }}>
+                <Icon name="download" size={17} />
+              </span>
+              <span className="setting-main">
+                <span className="setting-title">Installer l’appli</span>
+                <span className="setting-sub">Icône sur l’écran d’accueil, plein écran, hors ligne</span>
+              </span>
+              <Icon name="chev" size={18} className="muted" />
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="settings-group" aria-labelledby="s-alerts">
         <h2 id="s-alerts" className="group-title">Alertes et calendrier</h2>
@@ -318,6 +347,15 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
       </section>
 
       <p className="about">Abonnements · aucune donnée ne quitte ton appareil.</p>
+
+      <Sheet open={iosHelp} onClose={() => setIosHelp(false)} title="Installer sur iPhone ou iPad">
+        <ol className="steps">
+          <li><span className="step-n">1</span>Ouvre cette page dans <b>Safari</b>.</li>
+          <li><span className="step-n">2</span>Touche le bouton <b>Partager</b> <Icon name="upload" size={16} />.</li>
+          <li><span className="step-n">3</span>Choisis <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li>
+        </ol>
+        <p className="field-hint">Installée, l’appli s’ouvre en plein écran, fonctionne hors ligne, et iOS conserve tes données durablement.</p>
+      </Sheet>
 
       <CategoriesSheet open={catsOpen} onClose={() => setCatsOpen(false)} categories={categories} subs={subs} />
 

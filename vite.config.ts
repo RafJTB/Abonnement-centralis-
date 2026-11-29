@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 /**
  * CSP stricte, ajoutée seulement au build : en développement, le rechargement
@@ -30,7 +31,46 @@ function csp(): Plugin {
 export default defineConfig({
   // Chemin de base : surchargé par BASE_PATH pour GitHub Pages (/nom-du-depot/)
   base: process.env.BASE_PATH ?? '/',
-  plugins: [react(), csp()],
+  plugins: [
+    react(),
+    csp(),
+    VitePWA({
+      // L'utilisateur choisit quand recharger (toast « Mettre à jour ») : jamais de saisie perdue.
+      registerType: 'prompt',
+      injectRegister: null, // enregistrement fait dans le code (pas de script en ligne : CSP)
+      includeAssets: ['theme-init.js', 'icons/favicon.svg', 'icons/apple-touch-icon.png'],
+      manifest: {
+        id: './',
+        name: 'Abonnements',
+        short_name: 'Abonnements',
+        description: 'Tous tes abonnements au même endroit : ce que tu paies vraiment chaque mois.',
+        lang: 'fr',
+        dir: 'ltr',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'any',
+        background_color: '#0b0d1c',
+        theme_color: '#0b0d1c',
+        categories: ['finance', 'productivity'],
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+        shortcuts: [
+          { name: 'Ajouter un abonnement', short_name: 'Ajouter', url: './#/ajouter', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+        // Polices non latines et grandes icônes (utiles seulement à l'installation) : pas de précache
+        globIgnores: ['**/inter-cyrillic*', '**/inter-greek*', '**/inter-vietnamese*', '**/inter-latin-ext*', 'icons/icon-512.png', 'icons/maskable-512.png'],
+      },
+    }),
+  ],
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
