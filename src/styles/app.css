@@ -611,7 +611,7 @@ button.setting:hover { background: rgb(var(--ov) / 0.04); }
 .sheet-foot .btn { white-space: nowrap; }
 
 /* Lot 4 */
-.steps { list-style: none; display: grid; gap: 12px; margin-bottom: 14px; }
+.steps { list-style: none; display: grid; gap: 12px; margin: 0 0 14px; padding: 0; }
 .steps li { display: flex; align-items: center; gap: 12px; font-size: 15px; }
 .steps svg { vertical-align: -3px; color: var(--accent-text); }
 .step-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; font-size: 13px; color: #fff; background: linear-gradient(145deg, #8b93ff, #7c3aed); }

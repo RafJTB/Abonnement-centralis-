@@ -350,9 +350,9 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
 
       <Sheet open={iosHelp} onClose={() => setIosHelp(false)} title="Installer sur iPhone ou iPad">
         <ol className="steps">
-          <li><span className="step-n">1</span>Ouvre cette page dans <b>Safari</b>.</li>
-          <li><span className="step-n">2</span>Touche le bouton <b>Partager</b> <Icon name="upload" size={16} />.</li>
-          <li><span className="step-n">3</span>Choisis <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li>
+          <li><span className="step-n">1</span><span>Ouvre cette page dans <b>Safari</b>.</span></li>
+          <li><span className="step-n">2</span><span>Touche le bouton <b>Partager</b> <Icon name="upload" size={16} /></span></li>
+          <li><span className="step-n">3</span><span>Choisis <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</span></li>
         </ol>
         <p className="field-hint">Installée, l’appli s’ouvre en plein écran, fonctionne hors ligne, et iOS conserve tes données durablement.</p>
       </Sheet>
