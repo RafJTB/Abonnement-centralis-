@@ -8,6 +8,7 @@ import type { Settings } from '../../db/db';
 import { Avatar } from '../../ui/Avatar';
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon, type IconName } from '../../ui/Icon';
+import { CategoryDonut } from './CategoryDonut';
 import { greeting, monthName, plural, relativeDay, shortDate, whenPhrase } from '../format';
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   onOpen: (id: string) => void;
   onSeeAgenda: () => void;
   onLoadSample: () => void;
+  onOpenAlerts: () => void;
+  onPickCategory: (id: string) => void;
 }
 
 function Tile({ icon, from, to, value, label, children }: {
@@ -36,7 +39,7 @@ function Tile({ icon, from, to, value, label, children }: {
   );
 }
 
-export function Dashboard({ subs, categories, settings, today, onAdd, onOpen, onSeeAgenda, onLoadSample }: Props) {
+export function Dashboard({ subs, categories, settings, today, onAdd, onOpen, onSeeAgenda, onLoadSample, onOpenAlerts, onPickCategory }: Props) {
   const totals = recurringTotals(subs, today);
   const month = monthCharges(subs, today);
   const upcoming = upcomingCharges(subs, today, 30);
@@ -84,6 +87,14 @@ export function Dashboard({ subs, categories, settings, today, onAdd, onOpen, on
           <h1 className="page-title">{greeting()}</h1>
           <p className="page-sub">{subtitle}</p>
         </div>
+        <button
+          type="button"
+          className={`icon-btn glass ${alerts.length ? 'has-alert' : ''}`}
+          onClick={onOpenAlerts}
+          aria-label={alerts.length ? `Alertes : ${alerts.length}` : 'Alertes'}
+        >
+          <Icon name="bell" size={21} />
+        </button>
       </header>
 
       <section className="hero glass" aria-label="Coût de tes abonnements">
@@ -123,7 +134,7 @@ export function Dashboard({ subs, categories, settings, today, onAdd, onOpen, on
       </div>
 
       {firstAlert && (
-        <button type="button" className="alert glass" onClick={() => onOpen(firstAlert.subscriptionId)}>
+        <button type="button" className="alert glass" onClick={() => (alerts.length > 1 ? onOpenAlerts() : onOpen(firstAlert.subscriptionId))}>
           <span className="sq" style={{ background: 'linear-gradient(145deg, #fbbf24, #d97706)' }}>
             <Icon name={firstAlert.kind === 'trial-end' ? 'gift' : 'repeat'} size={19} />
           </span>
@@ -178,6 +189,8 @@ export function Dashboard({ subs, categories, settings, today, onAdd, onOpen, on
           </ul>
         )}
       </section>
+
+      <CategoryDonut subs={subs} categories={categories} onPick={onPickCategory} />
     </div>
   );
 }

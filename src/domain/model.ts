@@ -81,19 +81,27 @@ export function periodSuffix(period: Period): string {
   return `/${every} mois`;
 }
 
+/** Couleurs prises dans la palette validée (voir palette.ts). */
 export const DEFAULT_CATEGORIES: Category[] = [
-  { id: 'cat-streaming', name: 'Streaming', color: '#ef4444', icon: 'play' },
-  { id: 'cat-musique', name: 'Musique', color: '#22c55e', icon: 'music' },
-  { id: 'cat-logiciels', name: 'Logiciels & IA', color: '#6366f1', icon: 'sparkles' },
-  { id: 'cat-cloud', name: 'Cloud & stockage', color: '#0ea5e9', icon: 'cloud' },
-  { id: 'cat-telecom', name: 'Téléphone & internet', color: '#f59e0b', icon: 'wifi' },
-  { id: 'cat-sport', name: 'Sport & santé', color: '#ec4899', icon: 'heart' },
-  { id: 'cat-presse', name: 'Presse & lecture', color: '#14b8a6', icon: 'book' },
-  { id: 'cat-jeux', name: 'Jeux', color: '#a855f7', icon: 'gamepad' },
-  { id: 'cat-maison', name: 'Maison & assurances', color: '#84cc16', icon: 'home' },
-  { id: 'cat-alimentation', name: 'Alimentation', color: '#f97316', icon: 'basket' },
-  { id: 'cat-autre', name: 'Autre', color: '#64748b', icon: 'tag' },
+  { id: 'cat-streaming', name: 'Streaming', color: '#ec4647', icon: 'play' },
+  { id: 'cat-musique', name: 'Musique', color: '#008a17', icon: 'music' },
+  { id: 'cat-logiciels', name: 'Logiciels & IA', color: '#6a4ce2', icon: 'sparkles' },
+  { id: 'cat-cloud', name: 'Cloud & stockage', color: '#257de0', icon: 'cloud' },
+  { id: 'cat-telecom', name: 'Téléphone & internet', color: '#f2a600', icon: 'wifi' },
+  { id: 'cat-sport', name: 'Sport & santé', color: '#ee7fac', icon: 'heart' },
+  { id: 'cat-presse', name: 'Presse & lecture', color: '#00b894', icon: 'book' },
+  { id: 'cat-jeux', name: 'Jeux', color: '#6a4ce2', icon: 'gamepad' },
+  { id: 'cat-maison', name: 'Maison & assurances', color: '#00b894', icon: 'home' },
+  { id: 'cat-alimentation', name: 'Alimentation', color: '#f47230', icon: 'basket' },
+  { id: 'cat-autre', name: 'Autre', color: '#8a8fa3', icon: 'tag' },
 ];
+
+/** Anciennes couleurs par défaut (lot 1-2), pour la migration de la base. */
+export const LEGACY_DEFAULT_COLORS: Record<string, string> = {
+  'cat-streaming': '#ef4444', 'cat-musique': '#22c55e', 'cat-logiciels': '#6366f1', 'cat-cloud': '#0ea5e9',
+  'cat-telecom': '#f59e0b', 'cat-sport': '#ec4899', 'cat-presse': '#14b8a6', 'cat-jeux': '#a855f7',
+  'cat-maison': '#84cc16', 'cat-alimentation': '#f97316', 'cat-autre': '#64748b',
+};
 
 export const FALLBACK_CATEGORY_ID = 'cat-autre';
 

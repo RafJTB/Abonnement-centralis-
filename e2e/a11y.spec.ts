@@ -19,6 +19,9 @@ for (const theme of ['dark', 'light'] as const) {
       await loadSamples(page);
       await page.waitForTimeout(6000); // laisse partir le toast
       await check('accueil');
+      await page.getByRole('button', { name: /^Alertes/ }).click();
+      await check('alertes');
+      await page.keyboard.press('Escape');
       await nav(page, 'Abonnements');
       await check('liste');
       await page.getByRole('button', { name: /Netflix/ }).click();
@@ -31,6 +34,10 @@ for (const theme of ['dark', 'light'] as const) {
       await check('agenda');
       await nav(page, 'Réglages');
       await check('réglages');
+      await page.getByRole('button', { name: /^Catégories/ }).click();
+      await check('catégories');
+      await page.getByRole('button', { name: /Streaming/ }).click();
+      await check('catégorie');
     });
   });
 }

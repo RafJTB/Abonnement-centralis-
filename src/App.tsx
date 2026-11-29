@@ -4,6 +4,10 @@ import { requestPersistentStorage } from './db/db';
 import type { SubscriptionInput } from './db/repository';
 import { sampleSubscriptions } from './demo/sampleData';
 import { Agenda } from './features/agenda/Agenda';
+import { AlertsSheet } from './features/dashboard/AlertsSheet';
+import { exportCalendar } from './features/settings/calendarExport';
+import { presetListCategory } from './features/subscriptions/SubscriptionList';
+import { computeAlerts } from './domain/alerts';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { Settings } from './features/settings/Settings';
 import { SubscriptionDetail } from './features/subscriptions/SubscriptionDetail';
@@ -27,6 +31,17 @@ function Shell() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const alerts = useMemo(() => computeAlerts(subs, today, settings.alerts), [subs, today, settings.alerts]);
+
+  const doExportCalendar = async () => {
+    try {
+      const n = await exportCalendar(subs, categories, settings, today);
+      toast({ message: n ? 'Calendrier exporté : ouvre le fichier pour l’ajouter' : 'Aucun prélèvement à exporter' });
+    } catch (e) {
+      if ((e as DOMException).name !== 'AbortError') toast({ message: 'Export impossible', tone: 'error' });
+    }
+  };
 
   const byId = useMemo(() => new Map(subs.map((s) => [s.id, s])), [subs]);
   const editing = editingId ? byId.get(editingId) : undefined;
@@ -101,14 +116,38 @@ function Shell() {
             onOpen={setDetailId}
             onSeeAgenda={() => go('agenda')}
             onLoadSample={() => void loadSample()}
+            onOpenAlerts={() => setAlertsOpen(true)}
+            onPickCategory={(id) => {
+              presetListCategory(id);
+              go('abonnements');
+            }}
           />
         )}
         {route === 'abonnements' && (
           <SubscriptionList subs={subs} categories={categories} today={today} onOpen={setDetailId} onAdd={openAdd} />
         )}
         {route === 'agenda' && <Agenda subs={subs} categories={categories} today={today} onOpen={setDetailId} />}
-        {route === 'reglages' && <Settings subs={subs} categories={categories} settings={settings} today={today} />}
+        {route === 'reglages' && (
+          <Settings subs={subs} categories={categories} settings={settings} today={today} onExportCalendar={() => void doExportCalendar()} />
+        )}
       </main>
+
+      <AlertsSheet
+        open={alertsOpen}
+        alerts={alerts}
+        today={today}
+        delays={settings.alerts}
+        onClose={() => setAlertsOpen(false)}
+        onOpenSub={(id) => {
+          setAlertsOpen(false);
+          setDetailId(id);
+        }}
+        onExportCalendar={() => void doExportCalendar()}
+        onSettings={() => {
+          setAlertsOpen(false);
+          go('reglages');
+        }}
+      />
 
       <SubscriptionDetail
         sub={detail}

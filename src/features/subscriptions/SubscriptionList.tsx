@@ -28,6 +28,16 @@ const FILTERS: { key: StatusFilter; label: string }[] = [
   { key: 'cancelled', label: 'Résiliés' },
 ];
 
+/** Ouvre la liste filtrée sur une catégorie (utilisé depuis le graphique de l'accueil). */
+export function presetListCategory(categoryId: string) {
+  try {
+    const cur = loadOptions();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cur, query: undefined, status: 'all', categoryId }));
+  } catch {
+    /* ignoré */
+  }
+}
+
 function loadOptions(): ListOptions {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);

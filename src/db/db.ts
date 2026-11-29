@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { DEFAULT_CATEGORIES, type Category, type Subscription } from '../domain/model';
+import { DEFAULT_CATEGORIES, LEGACY_DEFAULT_COLORS, type Category, type Subscription } from '../domain/model';
 import { DEFAULT_ALERT_SETTINGS, type AlertSettings } from '../domain/alerts';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -31,6 +31,20 @@ export class AppDB extends Dexie {
       categories: 'id, name',
       settings: 'key',
     });
+    // v2 : palette des catégories validée pour le daltonisme, et catégorie « Alimentation ».
+    // Les couleurs modifiées par l'utilisateur sont conservées.
+    this.version(2)
+      .stores({})
+      .upgrade(async (tx) => {
+        const table = tx.table<Category, string>('categories');
+        for (const def of DEFAULT_CATEGORIES) {
+          const cur = await table.get(def.id);
+          if (!cur) {
+            if (def.id === 'cat-alimentation') await table.add(def); // nouvelle en v2 ; les autres ont pu être supprimées volontairement
+          }
+          else if (cur.color.toLowerCase() === LEGACY_DEFAULT_COLORS[def.id]) await table.update(def.id, { color: def.color });
+        }
+      });
     this.on('populate', async (tx) => {
       await tx.table('categories').bulkAdd(DEFAULT_CATEGORIES);
       await tx.table('settings').add(DEFAULT_SETTINGS);

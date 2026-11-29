@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ThemePreference } from '../db/db';
 
 export const THEME_STORAGE_KEY = 'abonnements.theme';
@@ -33,4 +33,16 @@ export function useTheme(pref: ThemePreference, ready: boolean) {
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, [pref, ready]);
+}
+
+/** Thème réellement affiché ('light' | 'dark'), mis à jour quand il change. */
+export function useResolvedTheme(): 'light' | 'dark' {
+  const read = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  const [theme, setTheme] = useState<'light' | 'dark'>(read);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setTheme(read()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => mo.disconnect();
+  }, []);
+  return theme;
 }

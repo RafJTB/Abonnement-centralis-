@@ -3,7 +3,7 @@
 Application web personnelle pour centraliser tes abonnements et voir ce que tu paies vraiment chaque mois.
 100 % locale : aucune connexion bancaire, aucun compte, aucun serveur. Les données restent dans ton navigateur (IndexedDB).
 
-> État : **lots 1 et 2 terminés** (calculs + interface). Graphiques, alertes avancées et PWA arrivent dans les lots 3 et 4.
+> État : **lots 1 à 3 terminés** (calculs, interface, graphiques et alertes). La PWA (hors ligne, installation) arrive au lot 4.
 
 ## Lancer le projet
 
@@ -45,9 +45,14 @@ Node 22 ou plus récent.
 
 - **Accueil** : coût mensuel lissé, coût annuel, prélevé ce mois-ci (déjà / à venir), 30 prochains jours, alerte la plus urgente.
 - **Abonnements** : recherche (Ctrl/⌘ K), filtres par statut et catégorie, tri ; fiche détaillée avec pause, résiliation, suppression annulable.
-- **Agenda** : prélèvements des 60 prochains jours, jour par jour.
-- **Réglages** : thème (auto, clair, sombre), export JSON/CSV, import avec aperçu, protection du stockage.
+- **Répartition par catégorie** : anneau (5 catégories + « Autres ») et légende chiffrée ; un clic ouvre la liste filtrée.
+- **Agenda** : calendrier mensuel (± 12 mois) avec un point par prélèvement, détail d'un jour ou du mois entier.
+- **Alertes** : fin d'essai et renouvellement annuel, délais réglables ; panneau sous la cloche.
+- **Calendrier (.ics)** : un événement récurrent par abonnement actif (règle RRULE équivalente à nos fins de mois, vérifiée par une bibliothèque indépendante), rappels 9 h avant les fins d'essai et les renouvellements annuels. Comme l'appli n'a pas de serveur, c'est le seul moyen d'avoir de vraies notifications : réexporte après une modification (les événements sont mis à jour grâce à leur identifiant stable).
+- **Catégories** : création, renommage, couleur, suppression (les abonnements passent dans « Autre »).
+- **Réglages** : thème (auto, clair, sombre), délais d'alerte, export JSON/CSV/ICS, import avec aperçu, protection du stockage.
 - Mobile d'abord : barre en bas avec bouton « + » ; barre latérale à partir de 900 px.
+- Couleurs des catégories : 8 teintes validées pour le daltonisme et le contraste (un pas dédié au thème sombre), gris réservé à « Autre ».
 - Accessibilité : 0 violation axe-core (WCAG 2.1 AA) dans les deux thèmes ; `prefers-reduced-motion` respecté.
 - Sécurité : CSP stricte en production (aucun script en ligne), liens de résiliation limités à http(s).
 

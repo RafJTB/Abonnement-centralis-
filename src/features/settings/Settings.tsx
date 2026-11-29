@@ -10,6 +10,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { Sheet } from '../../ui/Sheet';
 import { useToast } from '../../ui/Toast';
 import { plural } from '../format';
+import { CategoriesSheet } from './CategoriesSheet';
 import { saveFile, stampedName } from './download';
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
   categories: Category[];
   settings: AppSettings;
   today: ISODate;
+  onExportCalendar: () => void;
 }
 
 const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
@@ -33,12 +35,20 @@ function backupLabel(iso: string | undefined): string {
   return `Dernière sauvegarde il y a ${days} jours`;
 }
 
-export function Settings({ subs, categories, settings, today }: Props) {
+export function Settings({ subs, categories, settings, today, onExportCalendar }: Props) {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<(ParsedImport & { filename: string }) | null>(null);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [catsOpen, setCatsOpen] = useState(false);
+  const [delays, setDelays] = useState(settings.alerts);
+  useEffect(() => setDelays(settings.alerts), [settings.alerts]);
+  const setDelay = (k: 'trialDays' | 'renewalDays', v: number) => {
+    const next = { ...delays, [k]: v };
+    setDelays(next);
+    void repo.updateSettings({ alerts: next });
+  };
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const sampleCount = subs.filter(isSample).length;
   // État local pour un retour immédiat ; la base suit juste après
@@ -158,6 +168,66 @@ export function Settings({ subs, categories, settings, today }: Props) {
         </div>
       </section>
 
+      <section className="settings-group" aria-labelledby="s-alerts">
+        <h2 id="s-alerts" className="group-title">Alertes et calendrier</h2>
+        <div className="glass settings-card list">
+          <div className="setting static">
+            <span className="sq sm" style={{ background: 'linear-gradient(145deg,#fbbf24,#d97706)' }}>
+              <Icon name="gift" size={17} />
+            </span>
+            <label className="setting-main" htmlFor="d-trial">
+              <span className="setting-title">Fin d’essai gratuit</span>
+              <span className="setting-sub">Prévenir à l’avance</span>
+            </label>
+            <select id="d-trial" className="input compact" value={delays.trialDays} onChange={(e) => setDelay('trialDays', Number(e.target.value))}>
+              {[1, 2, 3, 5, 7, 14].map((n) => (
+                <option key={n} value={n}>{n === 1 ? '1 jour' : `${n} jours`}</option>
+              ))}
+            </select>
+          </div>
+          <div className="setting static">
+            <span className="sq sm" style={{ background: 'linear-gradient(145deg,#818cf8,#6366f1)' }}>
+              <Icon name="repeat" size={17} />
+            </span>
+            <label className="setting-main" htmlFor="d-renew">
+              <span className="setting-title">Renouvellement annuel</span>
+              <span className="setting-sub">Prévenir à l’avance</span>
+            </label>
+            <select id="d-renew" className="input compact" value={delays.renewalDays} onChange={(e) => setDelay('renewalDays', Number(e.target.value))}>
+              {[3, 7, 14, 21, 30, 45, 60].map((n) => (
+                <option key={n} value={n}>{`${n} jours`}</option>
+              ))}
+            </select>
+          </div>
+          <button type="button" className="setting" onClick={onExportCalendar}>
+            <span className="sq sm" style={{ background: 'linear-gradient(145deg,#34d399,#059669)' }}>
+              <Icon name="cal" size={17} />
+            </span>
+            <span className="setting-main">
+              <span className="setting-title">Ajouter à mon calendrier</span>
+              <span className="setting-sub">Fichier .ics avec les prélèvements et de vrais rappels</span>
+            </span>
+            <Icon name="chev" size={18} className="muted" />
+          </button>
+        </div>
+      </section>
+
+      <section className="settings-group" aria-labelledby="s-cats">
+        <h2 id="s-cats" className="group-title">Organisation</h2>
+        <div className="glass settings-card list">
+          <button type="button" className="setting" onClick={() => setCatsOpen(true)}>
+            <span className="sq sm" style={{ background: 'linear-gradient(145deg,#f472b6,#db2777)' }}>
+              <Icon name="tag" size={17} />
+            </span>
+            <span className="setting-main">
+              <span className="setting-title">Catégories</span>
+              <span className="setting-sub">{plural(categories.length, 'catégorie', 'catégories')} · noms et couleurs</span>
+            </span>
+            <Icon name="chev" size={18} className="muted" />
+          </button>
+        </div>
+      </section>
+
       <section className="settings-group" aria-labelledby="s-data">
         <h2 id="s-data" className="group-title">Sauvegarde et import</h2>
         <div className="glass settings-card list">
@@ -248,6 +318,8 @@ export function Settings({ subs, categories, settings, today }: Props) {
       </section>
 
       <p className="about">Abonnements · aucune donnée ne quitte ton appareil.</p>
+
+      <CategoriesSheet open={catsOpen} onClose={() => setCatsOpen(false)} categories={categories} subs={subs} />
 
       <Sheet open={!!pending} onClose={() => setPending(null)} title="Importer"
         footer={
