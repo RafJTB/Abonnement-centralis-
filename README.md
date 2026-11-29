@@ -3,7 +3,7 @@
 Application web personnelle pour centraliser tes abonnements et voir ce que tu paies vraiment chaque mois.
 100 % locale : aucune connexion bancaire, aucun compte, aucun serveur. Les données restent dans ton navigateur (IndexedDB).
 
-> État : **lot 1 terminé** (données et calculs). Interface, graphiques et PWA arrivent dans les lots 2 à 4.
+> État : **lots 1 et 2 terminés** (calculs + interface). Graphiques, alertes avancées et PWA arrivent dans les lots 3 et 4.
 
 ## Lancer le projet
 
@@ -11,6 +11,7 @@ Application web personnelle pour centraliser tes abonnements et voir ce que tu p
 npm install
 npm run dev        # serveur de développement
 npm test           # tests des calculs
+npm run e2e        # tests navigateur + accessibilité (Playwright, axe)
 npm run typecheck  # vérification TypeScript
 npm run build      # version de production dans dist/
 ```
@@ -40,10 +41,24 @@ Node 22 ou plus récent.
 - Deux modes : **fusionner** (même identifiant = mise à jour) ou **remplacer**.
 - Les lignes invalides sont ignorées une par une et listées, sans bloquer le reste.
 
+## Interface
+
+- **Accueil** : coût mensuel lissé, coût annuel, prélevé ce mois-ci (déjà / à venir), 30 prochains jours, alerte la plus urgente.
+- **Abonnements** : recherche (Ctrl/⌘ K), filtres par statut et catégorie, tri ; fiche détaillée avec pause, résiliation, suppression annulable.
+- **Agenda** : prélèvements des 60 prochains jours, jour par jour.
+- **Réglages** : thème (auto, clair, sombre), export JSON/CSV, import avec aperçu, protection du stockage.
+- Mobile d'abord : barre en bas avec bouton « + » ; barre latérale à partir de 900 px.
+- Accessibilité : 0 violation axe-core (WCAG 2.1 AA) dans les deux thèmes ; `prefers-reduced-motion` respecté.
+- Sécurité : CSP stricte en production (aucun script en ligne), liens de résiliation limités à http(s).
+
 ## Structure
 
 ```
 src/domain/   logique pure (dates, centimes, échéances, coûts, alertes, import/export) — sans React
 src/db/       base IndexedDB (Dexie) et opérations
+src/features/ écrans (accueil, liste, formulaire, agenda, réglages)
+src/ui/       composants partagés (panneau, toast, navigation, icônes)
+src/styles/   thèmes et styles
 tests/        tests Vitest
+e2e/          tests Playwright et accessibilité
 ```

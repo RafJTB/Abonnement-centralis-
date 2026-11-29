@@ -28,7 +28,7 @@ afterEach(async () => {
 
 describe('base locale', () => {
   it('crée les catégories et réglages par défaut', async () => {
-    expect((await repo.listCategories()).length).toBe(10);
+    expect((await repo.listCategories()).length).toBe(11);
     expect((await repo.getSettings()).theme).toBe('system');
   });
 

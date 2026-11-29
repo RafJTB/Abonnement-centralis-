@@ -91,6 +91,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat-presse', name: 'Presse & lecture', color: '#14b8a6', icon: 'book' },
   { id: 'cat-jeux', name: 'Jeux', color: '#a855f7', icon: 'gamepad' },
   { id: 'cat-maison', name: 'Maison & assurances', color: '#84cc16', icon: 'home' },
+  { id: 'cat-alimentation', name: 'Alimentation', color: '#f97316', icon: 'basket' },
   { id: 'cat-autre', name: 'Autre', color: '#64748b', icon: 'tag' },
 ];
 

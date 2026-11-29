@@ -1,4 +1,167 @@
-// Interface : lot 2. Ce fichier ne sert qu'à valider le build du lot 1.
+import { useEffect, useMemo, useState } from 'react';
+import type { Subscription } from './domain/model';
+import { requestPersistentStorage } from './db/db';
+import type { SubscriptionInput } from './db/repository';
+import { sampleSubscriptions } from './demo/sampleData';
+import { Agenda } from './features/agenda/Agenda';
+import { Dashboard } from './features/dashboard/Dashboard';
+import { Settings } from './features/settings/Settings';
+import { SubscriptionDetail } from './features/subscriptions/SubscriptionDetail';
+import { SubscriptionForm } from './features/subscriptions/SubscriptionForm';
+import { SubscriptionList } from './features/subscriptions/SubscriptionList';
+import { repo, useAppData, useToday } from './hooks/useData';
+import { useHoverGlow } from './hooks/useHoverGlow';
+import { useRoute } from './hooks/useRoute';
+import { useTheme } from './hooks/useTheme';
+import { TabBar } from './ui/TabBar';
+import { ToastProvider, useToast } from './ui/Toast';
+
+function Shell() {
+  const { subs, categories, settings, loaded } = useAppData();
+  const today = useToday();
+  const [route, go] = useRoute();
+  const toast = useToast();
+  useTheme(settings.theme, loaded);
+  useHoverGlow();
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+
+  const byId = useMemo(() => new Map(subs.map((s) => [s.id, s])), [subs]);
+  const editing = editingId ? byId.get(editingId) : undefined;
+  const detail = detailId ? byId.get(detailId) : undefined;
+  const paymentLabels = useMemo(
+    () => [...new Set(subs.map((s) => s.paymentLabel).filter((x): x is string => !!x))].sort(),
+    [subs],
+  );
+
+  // Première écriture : on demande au navigateur de protéger les données
+  const hasData = subs.length > 0;
+  useEffect(() => {
+    if (hasData) void requestPersistentStorage();
+  }, [hasData]);
+
+  const openAdd = () => {
+    setEditingId(null);
+    setFormOpen(true);
+  };
+
+  const submit = async (input: SubscriptionInput) => {
+    if (editing) {
+      await repo.updateSubscription(editing.id, input);
+      toast({ message: 'Modifications enregistrées' });
+    } else {
+      const s = await repo.addSubscription(input);
+      toast({ message: `${s.name} ajouté` });
+    }
+    setFormOpen(false);
+  };
+
+  const withUndo = async (label: string, before: Subscription, action: () => Promise<unknown>) => {
+    await action();
+    toast({ message: label, actionLabel: 'Annuler', onAction: () => void repo.restoreSubscription(before) });
+  };
+
+  const loadSample = async () => {
+    await repo.applyImport({ categories: [], subscriptions: sampleSubscriptions(today), issues: [] }, 'merge');
+    toast({ message: 'Exemples ajoutés. Tu pourras les retirer dans les réglages.', duration: 6000 });
+  };
+
+  if (!loaded) {
+    return (
+      <div className="app">
+        <Backdrop />
+        <main className="main" aria-busy="true">
+          <div className="view">
+            <div className="sk sk-title" />
+            <div className="sk sk-hero" />
+            <div className="tiles">
+              <div className="sk sk-tile" />
+              <div className="sk sk-tile" />
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <Backdrop />
+      <TabBar route={route} onNavigate={go} onAdd={openAdd} />
+      <main className="main" key={route}>
+        {route === 'accueil' && (
+          <Dashboard
+            subs={subs}
+            categories={categories}
+            settings={settings}
+            today={today}
+            onAdd={openAdd}
+            onOpen={setDetailId}
+            onSeeAgenda={() => go('agenda')}
+            onLoadSample={() => void loadSample()}
+          />
+        )}
+        {route === 'abonnements' && (
+          <SubscriptionList subs={subs} categories={categories} today={today} onOpen={setDetailId} onAdd={openAdd} />
+        )}
+        {route === 'agenda' && <Agenda subs={subs} categories={categories} today={today} onOpen={setDetailId} />}
+        {route === 'reglages' && <Settings subs={subs} categories={categories} settings={settings} today={today} />}
+      </main>
+
+      <SubscriptionDetail
+        sub={detail}
+        category={detail ? categories.find((c) => c.id === detail.categoryId) : undefined}
+        today={today}
+        onClose={() => setDetailId(null)}
+        onEdit={() => {
+          setEditingId(detailId);
+          setDetailId(null);
+          setFormOpen(true);
+        }}
+        onPause={() => detail && void withUndo(`${detail.name} mis en pause`, detail, () => repo.pauseSubscription(detail.id, today))}
+        onResume={() => detail && void withUndo(`${detail.name} réactivé`, detail, () => repo.resumeSubscription(detail.id))}
+        onCancel={() => detail && void withUndo(`${detail.name} marqué résilié`, detail, () => repo.cancelSubscription(detail.id, today))}
+        onDelete={() => {
+          if (!detail) return;
+          setDetailId(null);
+          void withUndo(`${detail.name} supprimé`, detail, () => repo.deleteSubscription(detail.id));
+        }}
+      />
+
+      <SubscriptionForm
+        open={formOpen}
+        editing={editing}
+        categories={categories}
+        paymentLabels={paymentLabels}
+        today={today}
+        onClose={() => setFormOpen(false)}
+        onSubmit={submit}
+      />
+    </div>
+  );
+}
+
+/** Fond « photo floutée » : aurore de couleurs sous un voile. */
+function Backdrop() {
+  return (
+    <div className="backdrop" aria-hidden="true">
+      <div className="aurora">
+        <span className="a1" />
+        <span className="a2" />
+        <span className="a3" />
+        <span className="a4" />
+      </div>
+      <div className="veil" />
+    </div>
+  );
+}
+
 export function App() {
-  return <main style={{ fontFamily: 'system-ui', padding: 24 }}>Abonnements — interface à venir (lot 2).</main>;
+  return (
+    <ToastProvider>
+      <Shell />
+    </ToastProvider>
+  );
 }
