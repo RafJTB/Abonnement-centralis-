@@ -129,7 +129,7 @@ function smoothPath(raw: [number, number][], w = 100, h = 100): string {
   return d;
 }
 
-function HeroArt() {
+function HeroArt({ amounts }: { amounts: string }) {
   // La courbe est tracée à la taille réelle de la zone : traits nets et lumière animée le long du tracé
   const plotRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1000, h: 190 });
@@ -150,12 +150,12 @@ function HeroArt() {
     const el = artRef.current;
     if (!el) return;
     let stop = () => {};
-    const raf = requestAnimationFrame(() => (stop = startHeroComet(el)));
+    const raf = requestAnimationFrame(() => (stop = startHeroComet(el, amounts.split('|').filter(Boolean))));
     return () => {
       cancelAnimationFrame(raf);
       stop();
     };
-  }, [d]);
+  }, [d, amounts]);
   return (
     <div className="hero-art" aria-hidden="true" ref={artRef}>
       <span className="hero-glow" />
@@ -299,7 +299,7 @@ export function Dashboard(props: Props) {
             <span className="num">{formatEuros(totals.annualCents)}</span> par an.
           </p>
         </div>
-        <HeroArt />
+        <HeroArt amounts={upcoming.slice(0, 12).map((c) => `+${formatEuros(c.amountCents)}`).join('|')} />
       </section>
 
       <div className="kpis">

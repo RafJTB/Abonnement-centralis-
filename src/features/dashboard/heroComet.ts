@@ -55,7 +55,19 @@ function trailPath(d: string): SVGPathElement {
   return p;
 }
 
-export function startHeroComet(art: HTMLElement): () => void {
+/** Petite étiquette « +11,12 € » qui monte au-dessus d'un point puis s'efface. */
+function pop(art: HTMLElement, x: number, y: number, text: string) {
+  const el = document.createElement('span');
+  el.className = `hero-pop${y < 34 ? ' below' : ''}`;
+  el.textContent = text;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.setAttribute('aria-hidden', 'true');
+  el.addEventListener('animationend', () => el.remove());
+  art.appendChild(el);
+}
+
+export function startHeroComet(art: HTMLElement, amounts: string[] = []): () => void {
   const curve = art.querySelector<SVGPathElement>('.hero-line');
   const orbit = art.querySelector<SVGPathElement>('.hero-orbit-geom path');
   const emblem = art.querySelector<HTMLElement>('.hero-emblem');
@@ -160,7 +172,60 @@ export function startHeroComet(art: HTMLElement): () => void {
     );
   });
 
+  // Quand la lumière passe sur un point blanc (courbe ou anneau, s'il est devant la tuile) : « +montant »
+  const cum = [0];
+  for (let i = 1; i < route.length; i++) cum.push(cum[i - 1]! + Math.hypot(route[i]!.x - route[i - 1]!.x, route[i]!.y - route[i - 1]!.y));
+  const nodes = [...art.querySelectorAll<HTMLElement>('.hero-node')];
+  const last = new Map<HTMLElement, number>();
+  let k = 0;
+  let raf = 0;
+  let prevHead = -Infinity;
+  /** Position (en px le long du tracé) du point du tracé le plus proche, si le point est sur le tracé. */
+  const along = (x: number, y: number): number | null => {
+    let best = Infinity;
+    let at = 0;
+    for (let i = 0; i < route.length; i += 2) {
+      const dd = Math.hypot(route[i]!.x - x, route[i]!.y - y);
+      if (dd < best) {
+        best = dd;
+        at = cum[i]!;
+      }
+    }
+    return best < 7 ? at : null;
+  };
+  const tick = () => {
+    raf = requestAnimationFrame(tick);
+    if (!amounts.length) return;
+    const t = Number(anims[0]!.currentTime ?? 0) - 1200;
+    if (t < 0) return;
+    const head = ((t % duration) / travel) * (total + TRAIL_PX) - 2;
+    // Nouveau tour : on repart du début
+    if (head < prevHead) prevHead = -Infinity;
+    const from = prevHead;
+    prevHead = head;
+    if (head > total + 2) return;
+    // La carte peut avoir défilé depuis le calcul du tracé
+    const o0 = art.getBoundingClientRect();
+    const now = performance.now();
+    for (const n of nodes) {
+      const r = n.getBoundingClientRect();
+      if (!r.width) continue;
+      // Point de l'anneau caché derrière la tuile : pas d'étiquette
+      if (n.closest('.hero-emblem') && getComputedStyle(n).zIndex === '0') continue;
+      const cx = r.left + r.width / 2 - o0.left;
+      const cy = r.top + r.height / 2 - o0.top;
+      const sN = along(cx, cy);
+      if (sN === null || !(from < sN && sN <= head)) continue;
+      if (now - (last.get(n) ?? -Infinity) < 1200) continue;
+      last.set(n, now);
+      pop(art, cx, cy, amounts[k++ % amounts.length]!);
+    }
+  };
+  raf = requestAnimationFrame(tick);
+
   return () => {
+    cancelAnimationFrame(raf);
+    art.querySelectorAll('.hero-pop').forEach((x) => x.remove());
     anims.forEach((a) => a.cancel());
     back.remove();
     front?.remove();
