@@ -10,6 +10,7 @@
 import { categorySchema, subscriptionSchema, type Category, type Subscription, type Tombstone } from '../domain/model';
 import { SAMPLE_PREFIX } from '../demo/sampleData';
 import type { AlertSettings } from '../domain/alerts';
+import { readReceipt, type Receipt } from '../receipts/model';
 
 export const SYNC_FILE_NAME = 'abonnements-sync.json';
 export const SYNC_SCHEMA = 1;
@@ -21,6 +22,8 @@ export interface SyncDoc {
   subscriptions: Subscription[];
   categories: Category[];
   tombstones: Tombstone[];
+  /** Tickets de caisse (absent des fichiers écrits par une version plus ancienne de l'appli). */
+  receipts?: Receipt[];
   /** Réglages partagés (le thème reste propre à chaque appareil). */
   alerts?: AlertSettings & { updatedAt: string };
 }
@@ -51,7 +54,10 @@ export function parseSyncDoc(text: string): SyncDoc {
   }
   const tombstones = (raw.tombstones ?? []).filter(
     (t): t is Tombstone =>
-      !!t && typeof t.id === 'string' && (t.kind === 'subscription' || t.kind === 'category') && typeof t.deletedAt === 'string',
+      !!t &&
+      typeof t.id === 'string' &&
+      (t.kind === 'subscription' || t.kind === 'category' || t.kind === 'receipt') &&
+      typeof t.deletedAt === 'string',
   );
   const doc: SyncDoc = {
     app: 'abonnements-sync',
@@ -60,6 +66,7 @@ export function parseSyncDoc(text: string): SyncDoc {
     subscriptions: subs,
     categories: cats,
     tombstones,
+    receipts: (Array.isArray(raw.receipts) ? raw.receipts : []).map(readReceipt).filter((r): r is Receipt => !!r),
   };
   if (raw.alerts && typeof raw.alerts.trialDays === 'number' && typeof raw.alerts.renewalDays === 'number') {
     doc.alerts = { trialDays: raw.alerts.trialDays, renewalDays: raw.alerts.renewalDays, updatedAt: String(raw.alerts.updatedAt ?? '') };
@@ -100,10 +107,11 @@ function mergeTombstones(a: Tombstone[], b: Tombstone[], now: Date): Tombstone[]
 }
 
 export function mergeDocs(local: SyncDoc, remote: SyncDoc | null, now = new Date()): SyncDoc {
-  if (!remote) return { ...local, subscriptions: local.subscriptions.filter((s) => isSyncable(s.id)) };
+  if (!remote) return { ...local, subscriptions: local.subscriptions.filter((s) => isSyncable(s.id)), receipts: local.receipts ?? [] };
   const tombstones = mergeTombstones(local.tombstones, remote.tombstones, now);
   const delSubs = new Map(tombstones.filter((t) => t.kind === 'subscription').map((t) => [t.id, t.deletedAt]));
   const delCats = new Map(tombstones.filter((t) => t.kind === 'category').map((t) => [t.id, t.deletedAt]));
+  const delReceipts = new Map(tombstones.filter((t) => t.kind === 'receipt').map((t) => [t.id, t.deletedAt]));
 
   const merged: SyncDoc = {
     app: 'abonnements-sync',
@@ -112,6 +120,7 @@ export function mergeDocs(local: SyncDoc, remote: SyncDoc | null, now = new Date
     subscriptions: mergeRecords(local.subscriptions, remote.subscriptions, delSubs),
     categories: mergeRecords(local.categories, remote.categories, delCats),
     tombstones,
+    receipts: mergeRecords(local.receipts ?? [], remote.receipts ?? [], delReceipts),
   };
   const alerts = [local.alerts, remote.alerts].filter(Boolean).sort((x, y) => stampOf(y!).localeCompare(stampOf(x!)))[0];
   if (alerts) merged.alerts = alerts;
@@ -136,6 +145,7 @@ export function contentKey(doc: SyncDoc): string {
   return stableStringify({
     s: byId(doc.subscriptions),
     c: byId(doc.categories),
+    r: byId(doc.receipts ?? []),
     t: [...doc.tombstones].sort((a, b) => `${a.kind}${a.id}`.localeCompare(`${b.kind}${b.id}`)),
     a: doc.alerts ? [doc.alerts.trialDays, doc.alerts.renewalDays, doc.alerts.updatedAt] : null,
   });

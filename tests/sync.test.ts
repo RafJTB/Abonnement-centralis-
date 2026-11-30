@@ -244,3 +244,82 @@ describe('synchronisation entre appareils', () => {
     expect((await phone.repo.getSettings()).alerts).toEqual({ trialDays: 7, renewalDays: 30 });
   });
 });
+
+describe('synchronisation des tickets de caisse', () => {
+  const ticket = (store: string, totalCents = 1516) => ({
+    store,
+    date: '2026-11-25',
+    totalCents,
+    items: [{ id: `${store}-1`, label: 'Pain', priceCents: totalCents, category: 'boulangerie' as const }],
+    source: 'scan' as const,
+  });
+  const stores = async (db: AppDB) => (await db.receipts.toArray()).map((r) => r.store).sort();
+
+  it('un ticket scanné sur l’iPad arrive sur le PC', async () => {
+    const { store } = fakeDrive();
+    const ipad = await device();
+    const pc = await device();
+    await ipad.repo.addReceipt(ticket('Carrefour'));
+    await pc.repo.addReceipt(ticket('Lidl'));
+    await syncOnce(ipad.db, store, null);
+    await syncOnce(pc.db, store, null);
+    await syncOnce(ipad.db, store, null);
+    expect(await stores(pc.db)).toEqual(['Carrefour', 'Lidl']);
+    expect(await stores(ipad.db)).toEqual(['Carrefour', 'Lidl']);
+  });
+
+  it('suppression propagée, puis annulation qui revient partout', async () => {
+    const { store } = fakeDrive();
+    const ipad = await device();
+    const pc = await device();
+    const r = await ipad.repo.addReceipt(ticket('Carrefour'));
+    await syncOnce(ipad.db, store, null);
+    await syncOnce(pc.db, store, null);
+    await tick();
+    const removed = await pc.repo.deleteReceipt(r.id);
+    await syncOnce(pc.db, store, null);
+    await syncOnce(ipad.db, store, null);
+    expect(await stores(ipad.db)).toEqual([]);
+    await tick();
+    await pc.repo.restoreReceipt(removed!);
+    await syncOnce(pc.db, store, null);
+    await syncOnce(ipad.db, store, null);
+    expect(await stores(ipad.db)).toEqual(['Carrefour']);
+  });
+
+  it('la modification la plus récente d’un ticket gagne', async () => {
+    const { store } = fakeDrive();
+    const ipad = await device();
+    const pc = await device();
+    const r = await ipad.repo.addReceipt(ticket('Carrefour'));
+    await syncOnce(ipad.db, store, null);
+    await syncOnce(pc.db, store, null);
+    await tick();
+    await pc.repo.updateReceipt(r.id, { ...ticket('Carrefour Market'), totalCents: 2000 });
+    await syncOnce(pc.db, store, null);
+    await syncOnce(ipad.db, store, null);
+    const got = await ipad.db.receipts.get(r.id);
+    expect(got).toMatchObject({ store: 'Carrefour Market', totalCents: 2000 });
+  });
+
+  it('un appareil resté sur une ancienne version (fichier sans tickets) ne fait rien disparaître', async () => {
+    const { state, store } = fakeDrive();
+    const ipad = await device();
+    await ipad.repo.addReceipt(ticket('Carrefour'));
+    await syncOnce(ipad.db, store, null);
+    // L'ancienne version réécrit le fichier sans la section « receipts »
+    const old = JSON.parse(state.text!);
+    delete old.receipts;
+    state.text = JSON.stringify(old);
+    await syncOnce(ipad.db, store, null);
+    expect(await stores(ipad.db)).toEqual(['Carrefour']);
+    expect(JSON.parse(state.text!).receipts).toHaveLength(1); // et le fichier est complété
+  });
+
+  it('fichier distant : tickets invalides ignorés', () => {
+    const d = parseSyncDoc(
+      JSON.stringify({ ...emptyDoc(), receipts: [{ id: 'ok', date: '2026-11-01', totalCents: 100, items: [] }, { id: 'ko', date: 'hier' }] }),
+    );
+    expect(d.receipts!.map((r) => r.id)).toEqual(['ok']);
+  });
+});

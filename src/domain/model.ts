@@ -57,7 +57,7 @@ export interface Category {
 /** Trace d'une suppression, pour qu'elle se propage aux autres appareils. */
 export interface Tombstone {
   id: string;
-  kind: 'subscription' | 'category';
+  kind: 'subscription' | 'category' | 'receipt';
   deletedAt: string;
 }
 

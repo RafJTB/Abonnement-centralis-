@@ -14,16 +14,18 @@ export interface SyncOutcome {
 }
 
 export async function readLocalDoc(db: AppDB, now = new Date()): Promise<SyncDoc> {
-  const [subscriptions, categories, tombstones, settings] = await Promise.all([
+  const [subscriptions, categories, tombstones, settings, receipts] = await Promise.all([
     db.subscriptions.toArray(),
     db.categories.toArray(),
     db.tombstones.toArray(),
     db.settings.get('app'),
+    db.receipts.toArray(),
   ]);
   const doc = emptyDoc(now);
   doc.subscriptions = subscriptions.filter((s) => isSyncable(s.id));
   doc.categories = categories;
   doc.tombstones = tombstones;
+  doc.receipts = receipts;
   const s = settings ?? DEFAULT_SETTINGS;
   doc.alerts = { ...s.alerts, updatedAt: s.alertsUpdatedAt ?? '' };
   return doc;
@@ -41,8 +43,14 @@ async function applyLocal(db: AppDB, local: SyncDoc, merged: SyncDoc): Promise<{
   const delSubs = local.subscriptions.filter((s) => !mergedSubIds.has(s.id)).map((s) => s.id);
   const putCats = merged.categories.filter((c) => !same(c, localCats.get(c.id)));
   const delCats = local.categories.filter((c) => !mergedCatIds.has(c.id)).map((c) => c.id);
+  const localReceipts = new Map((local.receipts ?? []).map((r) => [r.id, r]));
+  const mergedReceiptIds = new Set((merged.receipts ?? []).map((r) => r.id));
+  const putReceipts = (merged.receipts ?? []).filter((r) => !same(r, localReceipts.get(r.id)));
+  const delReceipts = (local.receipts ?? []).filter((r) => !mergedReceiptIds.has(r.id)).map((r) => r.id);
 
-  await db.transaction('rw', [db.subscriptions, db.categories, db.tombstones, db.settings], async () => {
+  await db.transaction('rw', [db.subscriptions, db.categories, db.tombstones, db.settings, db.receipts], async () => {
+    if (putReceipts.length) await db.receipts.bulkPut(putReceipts);
+    if (delReceipts.length) await db.receipts.bulkDelete(delReceipts);
     if (putSubs.length) await db.subscriptions.bulkPut(putSubs);
     if (delSubs.length) await db.subscriptions.bulkDelete(delSubs);
     if (putCats.length) await db.categories.bulkPut(putCats);
@@ -57,7 +65,10 @@ async function applyLocal(db: AppDB, local: SyncDoc, merged: SyncDoc): Promise<{
       await db.settings.put({ ...cur, alerts, alertsUpdatedAt: updatedAt });
     }
   });
-  return { pulled: putSubs.length + putCats.length, removed: delSubs.length + delCats.length };
+  return {
+    pulled: putSubs.length + putCats.length + putReceipts.length,
+    removed: delSubs.length + delCats.length + delReceipts.length,
+  };
 }
 
 export async function syncOnce(db: AppDB, store: SyncStore, knownFileId: string | null, now = new Date()): Promise<SyncOutcome> {

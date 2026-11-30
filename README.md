@@ -138,6 +138,7 @@ Champs d'un abonnement : nom, prix, périodicité (semaine, mois, trimestre, an,
 ### Comment ça marche
 
 - Chaque appareil garde **sa copie complète** et fonctionne hors ligne.
+- Sont synchronisés : abonnements, catégories, délais d'alerte et **tickets de caisse** (onglet Courses). Le thème et la clé d'IA restent propres à chaque appareil.
 - Un seul fichier, `abonnements-sync.json`, est rangé dans le **dossier caché de l'appli** sur ton Google Drive (`appDataFolder`). L'appli n'a accès **à aucun autre fichier** du Drive, et ce dossier n'apparaît pas dans l'interface de Drive.
 - La synchro se lance à l'ouverture, au retour sur l'appli, au retour du réseau, toutes les 5 minutes, et 2,5 s après chaque modification.
 - **Fusion** : pour chaque abonnement ou catégorie, la modification la plus récente gagne. Les suppressions laissent une trace pour ne pas « revenir » depuis un autre appareil. Un « Annuler » après suppression gagne aussi partout.

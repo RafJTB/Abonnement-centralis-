@@ -153,12 +153,22 @@ export function createRepository(db: AppDB = defaultDb) {
 
     /** Supprime et renvoie le ticket, pour pouvoir annuler. */
     async deleteReceipt(id: string): Promise<Receipt | undefined> {
-      const cur = await db.receipts.get(id);
-      await db.receipts.delete(id);
-      return cur;
+      return db.transaction('rw', db.receipts, db.tombstones, async () => {
+        const cur = await db.receipts.get(id);
+        await db.receipts.delete(id);
+        // Trace de suppression : le ticket disparaît aussi des autres appareils
+        await db.tombstones.put({ id, kind: 'receipt', deletedAt: now() });
+        return cur;
+      });
     },
 
-    restoreReceipt: (r: Receipt) => db.receipts.put(r),
+    /** Annule une suppression ; la date rafraîchie fait gagner l'annulation sur les autres appareils. */
+    async restoreReceipt(r: Receipt): Promise<void> {
+      await db.transaction('rw', db.receipts, db.tombstones, async () => {
+        await db.receipts.put({ ...r, updatedAt: now() });
+        await db.tombstones.delete(r.id);
+      });
+    },
 
     /* -------- Import / export -------- */
 
@@ -188,8 +198,15 @@ export function createRepository(db: AppDB = defaultDb) {
         const stamp = now();
         // Tickets : seulement si le fichier en contient (un ancien export ne les efface pas)
         if (data.receipts) {
-          if (mode === 'replace') await db.receipts.clear();
-          await db.receipts.bulkPut(data.receipts);
+          if (mode === 'replace') {
+            const keep = new Set(data.receipts.map((r) => r.id));
+            const removed = (await db.receipts.toCollection().primaryKeys()).filter((id) => !keep.has(id));
+            await db.tombstones.bulkPut(removed.map((id) => ({ id, kind: 'receipt' as const, deletedAt: stamp })));
+            await db.receipts.clear();
+          }
+          // Un import explicite l'emporte sur une suppression antérieure
+          await db.tombstones.bulkDelete(data.receipts.map((r) => r.id));
+          await db.receipts.bulkPut(data.receipts.map((r) => ({ ...r, updatedAt: stamp })));
         }
         const importedIds = new Set(data.subscriptions.map((s) => s.id));
         if (mode === 'replace') {

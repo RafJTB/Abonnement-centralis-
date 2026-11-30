@@ -63,7 +63,22 @@ function Shell() {
   const pwa = usePwaUpdate();
 
   // Synchronisation : déclenchée 2,5 s après toute modification locale
-  useAutoSync(useMemo(() => contentKey({ app: 'abonnements-sync', schema: 1, updatedAt: '', subscriptions: subs, categories, tombstones: [], alerts: { ...settings.alerts, updatedAt: settings.alertsUpdatedAt ?? '' } }), [subs, categories, settings]));
+  useAutoSync(
+    useMemo(
+      () =>
+        contentKey({
+          app: 'abonnements-sync',
+          schema: 1,
+          updatedAt: '',
+          subscriptions: subs,
+          categories,
+          receipts,
+          tombstones: [],
+          alerts: { ...settings.alerts, updatedAt: settings.alertsUpdatedAt ?? '' },
+        }),
+      [subs, categories, receipts, settings],
+    ),
+  );
 
   // Retour de la connexion Google
   useEffect(() => {
