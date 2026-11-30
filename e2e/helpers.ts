@@ -8,7 +8,7 @@ export function isoIn(days: number): string {
 }
 
 export async function nav(page: Page, name: 'Accueil' | 'Abonnements' | 'Agenda' | 'Réglages') {
-  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name }).click();
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(name === 'Accueil' ? /Bonjour|Bonsoir/ : name);
 }
 

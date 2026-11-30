@@ -21,7 +21,8 @@
   --err: #f26b79;
   --err-text: #ff9ca7;
 
-  --glass: rgb(22 25 52 / 0.55);
+  --panel-k: 1;
+  --glass: rgb(22 25 52 / calc(0.55 * var(--panel-k)));
   --glass-strong: rgb(20 22 46 / 0.86);
   --glass-hi: rgb(255 255 255 / 0.06);
   --field: rgb(var(--ov) / 0.06);
@@ -44,7 +45,7 @@
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --tabbar-h: 66px;
+  --tabbar-h: 64px;
 }
 
 :root[data-theme='light'] {
@@ -65,7 +66,7 @@
   --warn-text: #92400e;
   --err-text: #be123c;
 
-  --glass: rgb(255 255 255 / 0.62);
+  --glass: rgb(255 255 255 / calc(0.62 * var(--panel-k)));
   --glass-strong: rgb(255 255 255 / 0.9);
   --glass-hi: rgb(255 255 255 / 0.8);
   --field: rgb(var(--ov) / 0.05);

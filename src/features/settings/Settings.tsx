@@ -30,6 +30,47 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
   { key: 'dark', label: 'Sombre', icon: 'moon' },
 ];
 
+const PANEL_K_KEY = 'abonnements.panelK';
+
+/** Opacité des panneaux en verre (variable --panel-k), propre à chaque appareil. */
+function PanelOpacity() {
+  const [k, setK] = useState(() => {
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--panel-k'));
+    return Number.isFinite(v) ? v : 1;
+  });
+  const apply = (v: number) => {
+    setK(v);
+    document.documentElement.style.setProperty('--panel-k', String(v));
+    try {
+      localStorage.setItem(PANEL_K_KEY, String(v));
+    } catch {
+      /* ignoré */
+    }
+  };
+  return (
+    <div className="range-field">
+      <label htmlFor="panel-k" className="range-label">
+        <span>Opacité des panneaux</span>
+        <span className="muted num">{Math.round(k * 100)} %</span>
+      </label>
+      <input
+        id="panel-k"
+        type="range"
+        min={0.4}
+        max={1.6}
+        step={0.1}
+        value={k}
+        onChange={(e) => apply(Number(e.target.value))}
+        aria-valuetext={`${Math.round(k * 100)} %`}
+      />
+      <div className="range-scale" aria-hidden="true">
+        <span>Plus transparent</span>
+        <span>Plus opaque</span>
+      </div>
+    </div>
+  );
+}
+
 function backupLabel(iso: string | undefined): string {
   if (!iso) return 'Jamais sauvegardé';
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -172,6 +213,7 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
               </label>
             ))}
           </div>
+          <PanelOpacity />
         </div>
       </section>
 

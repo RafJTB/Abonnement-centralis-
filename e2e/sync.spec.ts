@@ -57,8 +57,11 @@ async function connect(page: Page) {
   await page.goto('/#/reglages');
   await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
   await expect(page.getByText('Connecté à Google : synchronisation activée')).toBeVisible();
-  await expect(page.getByText('moi@gmail.com')).toBeVisible();
+  await expect(page.getByRole('main').getByText('moi@gmail.com')).toBeVisible();
   await expect(page.getByText(/^Synchronisé (à|il)/)).toBeVisible();
+  // La carte du compte, en bas du menu (tablette et ordinateur), reflète la connexion
+  const phone = (page.viewportSize()?.width ?? 0) <= 760;
+  await expect(page.getByRole('link', { name: /^moi@gmail\.com : Synchronisé/ })).toHaveCount(phone ? 0 : 1);
 }
 
 test.describe('synchronisation Google Drive', () => {
@@ -109,7 +112,7 @@ test.describe('synchronisation Google Drive', () => {
       localStorage.setItem('abonnements.google.silentAt', JSON.stringify(Date.now()));
     });
     await page.reload();
-    await expect(page.getByText('Reconnexion nécessaire')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Reconnexion nécessaire')).toBeVisible();
     await page.getByRole('button', { name: 'Se reconnecter' }).click();
     await expect(page.getByText(/^Synchronisé (à|il)/)).toBeVisible();
     await ctx.close();

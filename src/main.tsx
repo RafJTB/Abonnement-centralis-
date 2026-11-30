@@ -5,6 +5,7 @@ import { bootSync } from './sync/boot';
 import '@fontsource-variable/inter/opsz.css';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/nav.css';
 
 // Retour de la connexion Google, ou renouvellement silencieux (la page part alors chez Google).
 if (bootSync()) {
