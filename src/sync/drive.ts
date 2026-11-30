@@ -30,7 +30,8 @@ export interface RemoteFile {
 export interface SyncStore {
   read(): Promise<RemoteFile | null>;
   write(text: string, fileId: string | null): Promise<string>;
-  whoAmI(): Promise<string | null>;
+  /** Compte Google connecté : e-mail et nom affiché (même appel, aucune autorisation de plus). */
+  whoAmI(): Promise<{ email: string | null; name: string | null } | null>;
 }
 
 async function call(token: string, url: string, init: RequestInit = {}): Promise<Response> {
@@ -98,8 +99,9 @@ export function googleDriveStore(getToken: () => string | null): SyncStore {
 
     async whoAmI() {
       try {
-        const res = await call(token(), `${API}/about?fields=user(emailAddress)`);
-        return ((await res.json()) as { user?: { emailAddress?: string } }).user?.emailAddress ?? null;
+        const res = await call(token(), `${API}/about?fields=user(emailAddress,displayName)`);
+        const user = ((await res.json()) as { user?: { emailAddress?: string; displayName?: string } }).user;
+        return { email: user?.emailAddress ?? null, name: user?.displayName ?? null };
       } catch (e) {
         if (e instanceof AuthExpiredError) throw e;
         return null;

@@ -39,6 +39,7 @@ function FirstNameField() {
     <div className="field name-field">
       <label className="field-label" htmlFor="first-name">Ton prénom (pour l’accueil)</label>
       <input id="first-name" className="input" value={name} maxLength={30} onChange={(e) => setFirstName(e.target.value)} placeholder="Facultatif" autoComplete="given-name" />
+      <span className="field-hint">Rempli tout seul depuis ton compte Google à la connexion, s’il est vide.</span>
     </div>
   );
 }

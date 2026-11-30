@@ -13,6 +13,21 @@ function readName(): string {
 }
 let name = readName();
 
+export const getFirstName = () => name;
+
+/**
+ * Prénom tiré du nom du compte Google (« Rafael Jeantin » → « Rafael »).
+ * Seulement si aucun prénom n'a été saisi : un choix de l'utilisateur n'est jamais écrasé.
+ */
+export function firstNameFromGoogle(displayName: string | null | undefined): boolean {
+  if (getFirstName() || !displayName) return false;
+  const first = displayName.trim().split(/\s+/)[0] ?? '';
+  // Pas une adresse ni un identifiant : au moins une lettre, pas de « @ »
+  if (!first || first.includes('@') || !/\p{L}/u.test(first)) return false;
+  setFirstName(first.charAt(0).toLocaleUpperCase('fr') + first.slice(1));
+  return true;
+}
+
 export function setFirstName(v: string) {
   name = v.trim().slice(0, 30);
   try {

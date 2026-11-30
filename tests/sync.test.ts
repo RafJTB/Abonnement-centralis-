@@ -93,7 +93,7 @@ function fakeDrive() {
       return 'file-1';
     },
     async whoAmI() {
-      return 'moi@gmail.com';
+      return { email: 'moi@gmail.com', name: 'Rafael Jeantin' };
     },
   };
   return { state, store };

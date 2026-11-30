@@ -9,6 +9,7 @@ import { syncOnce } from './engine';
 import { getValidToken, isSyncAvailable, isSyncEnabled, signOut as googleSignOut, clearToken } from './googleAuth';
 import { readLocalDoc } from './engine';
 import { contentKey } from './merge';
+import { firstNameFromGoogle, getFirstName } from '../hooks/usePrefs';
 
 export type SyncPhase = 'unavailable' | 'off' | 'idle' | 'syncing' | 'needs-auth' | 'error';
 
@@ -25,6 +26,8 @@ interface Meta {
   email: string | null;
   fileId: string | null;
   lastKey: string | null;
+  /** Le nom du compte Google a-t-il déjà été lu ? (une seule fois) */
+  nameChecked?: boolean;
 }
 
 function loadMeta(): Meta {
@@ -98,7 +101,13 @@ export function syncNow(): Promise<void> {
       }
       set({ phase: 'syncing', error: null });
       try {
-        if (!meta.email) meta.email = await store.whoAmI();
+        if (!meta.email || (!meta.nameChecked && !getFirstName())) {
+          const me = await store.whoAmI();
+          meta.email = me?.email ?? meta.email;
+          // Prénom de l'accueil rempli automatiquement depuis le compte Google, s'il est vide
+          firstNameFromGoogle(me?.name);
+          meta.nameChecked = true;
+        }
         const out = await syncOnce(db, store, meta.fileId);
         const localKey = contentKey(await readLocalDoc(db));
         meta = { ...meta, fileId: out.fileId, lastSyncAt: new Date().toISOString(), lastKey: localKey };

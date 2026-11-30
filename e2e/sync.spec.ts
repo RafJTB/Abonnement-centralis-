@@ -25,7 +25,10 @@ function fakeGoogle() {
       const url = new URL(req.url());
       const json = (body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
       if (req.headers()['authorization'] !== 'Bearer jeton-de-test') return route.fulfill({ status: 401, body: '{}' });
-      if (url.pathname === '/drive/v3/about') return json({ user: { emailAddress: 'moi@gmail.com' } });
+      if (url.pathname === '/drive/v3/about') {
+        expect(url.searchParams.get('fields')).toBe('user(emailAddress,displayName)');
+        return json({ user: { emailAddress: 'moi@gmail.com', displayName: 'Rafael Jeantin' } });
+      }
       if (url.pathname === '/drive/v3/files' && req.method() === 'GET') {
         expect(url.searchParams.get('spaces')).toBe('appDataFolder');
         return json({ files: drive.text ? [{ id: 'f1' }] : [] });
@@ -59,6 +62,8 @@ async function connect(page: Page) {
   await expect(page.getByText('Connecté à Google : synchronisation activée')).toBeVisible();
   await expect(page.getByRole('main').getByText('moi@gmail.com')).toBeVisible();
   await expect(page.getByText(/^Synchronisé (à|il)/)).toBeVisible();
+  // Prénom repris du compte Google (« Rafael Jeantin »), le champ était vide
+  await expect(page.locator('#first-name')).toHaveValue('Rafael');
   // La carte du compte, en bas du menu (tablette et ordinateur), reflète la connexion
   const phone = (page.viewportSize()?.width ?? 0) <= 760;
   await expect(page.getByRole('link', { name: /^moi@gmail\.com : Synchronisé/ })).toHaveCount(phone ? 0 : 1);
@@ -81,6 +86,8 @@ test.describe('synchronisation Google Drive', () => {
     await addSubscription(ipad, { name: 'Netflix', price: '13,49' });
     await connect(ipad);
     await expect.poll(() => google.drive.text ?? '').toContain('Netflix');
+    await nav(ipad, 'Accueil');
+    await expect(ipad.getByRole('heading', { level: 1 })).toContainText('Rafael');
 
     // Téléphone : se connecte et récupère Netflix
     await connect(phone);
