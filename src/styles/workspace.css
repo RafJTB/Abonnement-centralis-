@@ -163,16 +163,15 @@
 /* Tuile € et anneau en orbite (l'anneau passe devant en bas, derrière en haut) */
 .hero-emblem { position: absolute; right: 6%; top: 50%; width: 260px; height: 150px; transform: translateY(-50%); }
 .hero-tile {
-  position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px;
-  transform-style: preserve-3d; transform: perspective(600px) rotateY(-24deg) rotateX(14deg) rotate(-8deg);
+  position: absolute; left: 50%; top: 50%; z-index: 1; width: 112px; height: 112px; margin: -56px 0 0 -56px;
+  /* Transformations 2D uniquement : la perspective 3D rendait la tuile floue */
+  transform: rotate(-8deg) skew(-3deg, -2deg);
   animation: hero-float 6s ease-in-out infinite;
 }
-@keyframes hero-float {
-  50% { transform: perspective(600px) rotateY(-14deg) rotateX(8deg) rotate(-5deg) translateY(-5px); }
-}
+@keyframes hero-float { 50% { transform: rotate(-8deg) skew(-3deg, -2deg) translateY(-5px); } }
 /* Épaisseur : une tranche plus sombre décalée derrière la face */
 .hero-tile-side {
-  position: absolute; inset: 0; border-radius: 30px; transform: translate3d(9px, 11px, -14px);
+  position: absolute; inset: 0; border-radius: 30px; transform: translate(9px, 11px);
   background: linear-gradient(145deg, #4338ca, #312e81 60%, #1e1b4b);
   box-shadow: 0 30px 60px -12px rgb(76 29 149 / 0.95), 0 0 70px rgb(129 140 248 / 0.45);
 }
@@ -192,14 +191,16 @@
 .hero-tile-face b {
   position: relative; color: #fff; font: 800 68px/1 var(--font-display);
   /* € en relief : tranches décalées puis ombre portée */
-  text-shadow: 1px 1px 0 #d6d3ff, 2px 2px 0 #b9b4fb, 3px 3px 0 #9d96f2, 4px 4px 0 #8279e6, 6px 8px 14px rgb(30 10 120 / 0.55);
+  text-shadow: 1px 1px 0 #4f46e5, 2px 2px 0 #4a42dc, 3px 3px 0 #443cd2, 4px 4px 0 #3e36c8, 7px 9px 12px rgb(30 10 120 / 0.5);
+  -webkit-font-smoothing: antialiased;
 }
 .hero-orbit {
   position: absolute; left: 50%; top: 50%; width: 250px; height: 92px; margin: -46px 0 0 -125px; border-radius: 50%;
   border: 2px solid rgb(165 180 252 / 0.85); transform: rotate(-20deg);
   box-shadow: 0 0 16px rgb(129 140 248 / 0.7), inset 0 0 12px rgb(129 140 248 / 0.45);
 }
-.hero-orbit.front { -webkit-mask-image: linear-gradient(200deg, transparent 52%, #000 52%); mask-image: linear-gradient(200deg, transparent 52%, #000 52%); z-index: 2; }
+.hero-emblem > .hero-orbit:not(.front) { z-index: 0; }
+.hero-orbit.front { -webkit-mask-image: linear-gradient(180deg, transparent 50%, #000 50%); mask-image: linear-gradient(180deg, transparent 50%, #000 50%); z-index: 2; }
 .hero-emblem .hero-node { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; z-index: 3; }
 .hero-emblem .o1 { left: 9.6%; top: 86.6%; }
 .hero-emblem .o2 { left: 92.1%; top: 15%; }
@@ -217,7 +218,14 @@
   .hero-emblem .o3 { animation-delay: -6s, -1.2s; }
   .hero-emblem .o4 { animation-delay: -9s, -1.8s; }
 }
-@keyframes hero-orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+/* Moitié basse de l'anneau (0–50 %) : devant la tuile ; moitié haute : derrière */
+@keyframes hero-orbit {
+  0% { offset-distance: 0%; z-index: 3; }
+  49.9% { z-index: 3; }
+  50% { z-index: 0; }
+  99.9% { z-index: 0; }
+  100% { offset-distance: 100%; z-index: 3; }
+}
 @media (prefers-reduced-motion: reduce) { .hero-node, .hero-bars i, .hero-line, .hero-comet, .hero-tile, .hero-emblem .hero-node { animation: none !important; } .hero-comet { display: none; } }
 
 @media (min-width: 761px) and (max-width: 1279px) {
