@@ -12,6 +12,8 @@ import { Sheet } from '../../ui/Sheet';
 import { useToast } from '../../ui/Toast';
 import { plural } from '../format';
 import { CategoriesSheet } from './CategoriesSheet';
+import { SyncSection } from './SyncSection';
+import { useSyncState } from '../../sync/controller';
 import { saveFile, stampedName } from './download';
 
 interface Props {
@@ -45,6 +47,8 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
   const [catsOpen, setCatsOpen] = useState(false);
   const [iosHelp, setIosHelp] = useState(false);
   const install = useInstall();
+  const syncPhase = useSyncState().phase;
+  const synced = syncPhase !== 'off' && syncPhase !== 'unavailable';
   const [delays, setDelays] = useState(settings.alerts);
   useEffect(() => setDelays(settings.alerts), [settings.alerts]);
   const setDelay = (k: 'trialDays' | 'renewalDays', v: number) => {
@@ -146,7 +150,7 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
       <header className="page-head">
         <div>
           <h1 className="page-title">Réglages</h1>
-          <p className="page-sub">Tes données restent sur cet appareil.</p>
+          <p className="page-sub">{synced ? 'Synchronisées avec ton Google Drive.' : 'Tes données restent sur cet appareil.'}</p>
         </div>
       </header>
 
@@ -170,6 +174,8 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
           </div>
         </div>
       </section>
+
+      <SyncSection />
 
       {!install.installed && (install.canPrompt || install.needsManualSteps) && (
         <section className="settings-group" aria-labelledby="s-app">

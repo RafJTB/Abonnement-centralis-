@@ -60,13 +60,23 @@ export function createRepository(db: AppDB = defaultDb) {
     /** Supprime et renvoie l'abonnement, pour pouvoir annuler (toast « Annuler »). */
     async deleteSubscription(id: string): Promise<Subscription> {
       const cur = await getSubscription(id);
-      await db.subscriptions.delete(id);
+      await db.transaction('rw', db.subscriptions, db.tombstones, async () => {
+        await db.subscriptions.delete(id);
+        await db.tombstones.put({ id, kind: 'subscription', deletedAt: now() });
+      });
       return cur;
     },
 
-    /** Remet un abonnement supprimé tel quel. */
+    /**
+     * Remet un abonnement dans l'état donné (annulation d'une suppression ou d'une action).
+     * La date de modification est rafraîchie pour que l'annulation gagne aussi
+     * sur les autres appareils lors de la synchronisation.
+     */
     async restoreSubscription(sub: Subscription): Promise<void> {
-      await db.subscriptions.put(sub);
+      await db.transaction('rw', db.subscriptions, db.tombstones, async () => {
+        await db.subscriptions.put({ ...sub, updatedAt: now() });
+        await db.tombstones.delete(sub.id);
+      });
     },
 
     async pauseSubscription(id: string, on: ISODate = todayISO()): Promise<Subscription> {
@@ -93,7 +103,7 @@ export function createRepository(db: AppDB = defaultDb) {
     listCategories: () => db.categories.toArray(),
 
     async saveCategory(cat: Omit<Category, 'id'> & { id?: string }): Promise<Category> {
-      const valid = categorySchema.parse({ ...cat, id: cat.id ?? newId() });
+      const valid = categorySchema.parse({ ...cat, id: cat.id ?? newId(), updatedAt: now() });
       await db.categories.put(valid);
       return valid;
     },
@@ -101,9 +111,11 @@ export function createRepository(db: AppDB = defaultDb) {
     /** Supprime une catégorie ; ses abonnements passent dans « Autre ». */
     async deleteCategory(id: string): Promise<void> {
       if (id === FALLBACK_CATEGORY_ID) throw new Error('La catégorie « Autre » ne peut pas être supprimée.');
-      await db.transaction('rw', db.categories, db.subscriptions, async () => {
-        await db.subscriptions.where('categoryId').equals(id).modify({ categoryId: FALLBACK_CATEGORY_ID });
+      await db.transaction('rw', db.categories, db.subscriptions, db.tombstones, async () => {
+        const stamp = now();
+        await db.subscriptions.where('categoryId').equals(id).modify({ categoryId: FALLBACK_CATEGORY_ID, updatedAt: stamp });
         await db.categories.delete(id);
+        await db.tombstones.put({ id, kind: 'category', deletedAt: stamp });
       });
     },
 
@@ -115,7 +127,8 @@ export function createRepository(db: AppDB = defaultDb) {
 
     async updateSettings(patch: Partial<Omit<Settings, 'key'>>): Promise<void> {
       const cur = (await db.settings.get('app')) ?? DEFAULT_SETTINGS;
-      await db.settings.put({ ...cur, ...patch, key: 'app' });
+      const stamp = patch.alerts ? { alertsUpdatedAt: now() } : {};
+      await db.settings.put({ ...cur, ...patch, ...stamp, key: 'app' });
     },
 
     /* -------- Import / export -------- */
@@ -138,21 +151,30 @@ export function createRepository(db: AppDB = defaultDb) {
      * Tout se fait dans une transaction : en cas d'erreur, rien n'est modifié.
      */
     async applyImport(data: ParsedImport, mode: 'merge' | 'replace'): Promise<{ added: number; updated: number }> {
-      return db.transaction('rw', db.subscriptions, db.categories, async () => {
+      return db.transaction('rw', db.subscriptions, db.categories, db.tombstones, async () => {
+        const stamp = now();
+        const importedIds = new Set(data.subscriptions.map((s) => s.id));
         if (mode === 'replace') {
+          // Ce qui disparaît doit aussi disparaître sur les autres appareils
+          const removed = (await db.subscriptions.toCollection().primaryKeys()).filter((id) => !importedIds.has(id));
+          await db.tombstones.bulkPut(removed.map((id) => ({ id, kind: 'subscription' as const, deletedAt: stamp })));
           await db.subscriptions.clear();
         }
         await db.categories.bulkPut(data.categories);
         const knownCats = new Set((await db.categories.toArray()).map((c) => c.id));
         const existing = new Set(await db.subscriptions.toCollection().primaryKeys());
+        // Un import explicite l'emporte sur une suppression antérieure
+        const buried = new Set((await db.tombstones.bulkGet([...importedIds])).filter(Boolean).map((t) => t!.id));
         let added = 0;
         let updated = 0;
         const subs = data.subscriptions.map((s) => {
           if (existing.has(s.id)) updated++;
           else added++;
-          return knownCats.has(s.categoryId) ? s : { ...s, categoryId: FALLBACK_CATEGORY_ID };
+          const fixed = knownCats.has(s.categoryId) ? s : { ...s, categoryId: FALLBACK_CATEGORY_ID };
+          return buried.has(s.id) ? { ...fixed, updatedAt: stamp } : fixed;
         });
         await db.subscriptions.bulkPut(subs);
+        await db.tombstones.bulkDelete([...buried]);
         return { added, updated };
       });
     },

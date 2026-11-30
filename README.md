@@ -2,7 +2,8 @@
 
 Application web personnelle pour centraliser tes abonnements et voir ce que tu paies vraiment chaque mois.
 
-- **100 % locale** : aucune connexion bancaire, aucun compte, aucun serveur. Les données restent dans le navigateur de l'appareil (IndexedDB).
+- **Locale d'abord** : aucune connexion bancaire, aucun serveur. Les données restent dans le navigateur de l'appareil (IndexedDB).
+- **Synchronisation optionnelle** entre tes appareils via ton propre Google Drive (dossier caché de l'appli).
 - **PWA** : s'installe sur iPhone, iPad, Android et ordinateur, et fonctionne hors ligne.
 - **Gratuite** : aucun service payant, hébergement statique gratuit.
 
@@ -14,7 +15,7 @@ Application web personnelle pour centraliser tes abonnements et voir ce que tu p
 4. [Fonctionnalités](#fonctionnalités)
 5. [Règles de calcul](#règles-de-calcul)
 6. [Sauvegarde, import, calendrier](#sauvegarde-import-calendrier)
-7. [Synchronisation entre appareils (pour plus tard)](#synchronisation-entre-appareils-pour-plus-tard)
+7. [Synchronisation entre appareils (Google Drive)](#synchronisation-entre-appareils-google-drive)
 8. [Qualité et tests](#qualité-et-tests)
 9. [Structure du code](#structure-du-code)
 10. [Limites connues](#limites-connues)
@@ -130,22 +131,42 @@ Champs d'un abonnement : nom, prix, périodicité (semaine, mois, trimestre, an,
 
 ---
 
-## Synchronisation entre appareils (pour plus tard)
+## Synchronisation entre appareils (Google Drive)
 
-En V1, chaque appareil a sa propre base. La passerelle est manuelle : **Exporter une sauvegarde** sur l'un, **Importer** (mode « garder ») sur l'autre — par AirDrop, iCloud Drive, e-mail…
+**Réglages → Synchronisation → Se connecter avec Google.** À faire une fois sur chaque appareil, avec le même compte Google.
 
-Options pour une V2, de la plus simple à la plus respectueuse de la vie privée :
+### Comment ça marche
 
-| Option | Coût | Effort | Vie privée | Remarques |
-|---|---|---|---|---|
-| **A. Fichier partagé semi-automatique** (iCloud Drive / Google Drive via le sélecteur de fichiers) | 0 € | Faible | ★★★ | Pas de vraie synchro : on ouvre/enregistre le même fichier. Fusion par identifiant et date de modification (`updatedAt` existe déjà). |
-| **B. Dexie Cloud** (service de l'éditeur de Dexie, déjà utilisé ici) | Offre gratuite limitée *(conditions à vérifier sur dexie.org)* | Faible | ★★ | Ajout d'un module, synchro et comptes intégrés, hors ligne conservé. Données hébergées chez un tiers. |
-| **C. Supabase ou Firebase** (offres gratuites) | 0 € à petite échelle | Moyen | ★★ | Compte obligatoire, base distante, règles d'accès à écrire. Les données quittent l'appareil. |
-| **D. Stockage personnel + chiffrement côté client** (Google Drive *appDataFolder*, Dropbox ou WebDAV ; chiffrement AES-GCM via WebCrypto avec une phrase de passe) | 0 € | Élevé | ★★★★ | Le fournisseur ne voit qu'un fichier chiffré. Il faut gérer la connexion OAuth et la fusion des conflits. |
+- Chaque appareil garde **sa copie complète** et fonctionne hors ligne.
+- Un seul fichier, `abonnements-sync.json`, est rangé dans le **dossier caché de l'appli** sur ton Google Drive (`appDataFolder`). L'appli n'a accès **à aucun autre fichier** du Drive, et ce dossier n'apparaît pas dans l'interface de Drive.
+- La synchro se lance à l'ouverture, au retour sur l'appli, au retour du réseau, toutes les 5 minutes, et 2,5 s après chaque modification.
+- **Fusion** : pour chaque abonnement ou catégorie, la modification la plus récente gagne. Les suppressions laissent une trace pour ne pas « revenir » depuis un autre appareil. Un « Annuler » après suppression gagne aussi partout.
+- **Non synchronisés** : le thème (propre à chaque appareil) et les exemples de démonstration.
+- Un fichier distant illisible n'est **jamais écrasé** : la synchro s'arrête avec un message.
 
-**Faits** : la base a déjà ce qu'il faut pour une synchro future — identifiants UUID stables, `createdAt`/`updatedAt` sur chaque abonnement, import en fusion transactionnel.
-**Recommandation** : commencer par **A** (presque gratuit en effort), puis passer à **D** si le besoin devient quotidien. **B** est le plus rapide si l'hébergement chez un tiers ne te gêne pas.
-**À anticiper** : la suppression doit laisser une trace (« tombstone ») pour qu'un abonnement supprimé sur un appareil ne revienne pas depuis l'autre.
+### Connexion sans serveur
+
+L'appli utilise le flux OAuth « côté navigateur » de Google, par redirection (compatible avec les applis installées sur iPhone/iPad). Sans serveur, Google ne délivre qu'un accès d'environ 1 h : à l'ouverture suivante, l'appli le renouvelle par un aller-retour silencieux (`prompt=none`), sans rien à saisir si ta session Google est ouverte. Sinon, « Se reconnecter » apparaît.
+
+### Configuration (une fois, dans Google Cloud)
+
+1. Projet Google Cloud → **API et services → Bibliothèque** → activer **Google Drive API**.
+2. **Google Auth Platform → Accès aux données** → ajouter le champ d'application `https://www.googleapis.com/auth/drive.appdata`.
+3. **Google Auth Platform → Audience** → mode *Test*, ajouter ton adresse Gmail aux utilisateurs test.
+4. **Google Auth Platform → Clients → Créer un client** → *Application Web* :
+   - origines JavaScript : `https://<compte>.github.io`, `http://localhost:5173`, `http://localhost:4173` ;
+   - URI de redirection : `https://<compte>.github.io/<dépôt>/`, `http://localhost:5173/`, `http://localhost:4173/`.
+5. Mettre l'ID client dans `.env.production` (et `.env.local` pour le développement) :
+   ```
+   VITE_GOOGLE_CLIENT_ID=123456-abc.apps.googleusercontent.com
+   ```
+   L'ID client est **public par conception** (il est visible dans toute appli web) : il peut être versionné. Le *code secret du client* n'est **pas** utilisé et ne doit jamais être ajouté.
+
+Sans ID client, la section Synchronisation n'apparaît pas et l'appli reste 100 % locale.
+
+### Vie privée
+
+Tes abonnements (noms, prix, dates, notes — jamais de numéro de carte) sont stockés sur **ton** Google Drive. Option envisagée : chiffrement par phrase secrète, pour que Google ne voie qu'un fichier illisible.
 
 ---
 
@@ -180,7 +201,7 @@ public/        icônes, robots.txt, script de thème (anti-flash)
 
 ## Limites connues
 
-- **Pas de synchronisation** automatique entre appareils (voir plus haut).
 - **Alertes dans l'appli** : affichées à l'ouverture uniquement. Pour des notifications, exporter le calendrier.
 - **Une seule devise** (euro) et pas d'historique des changements de prix.
-- **Données liées au navigateur** : vider les données du site efface les abonnements. Exporte régulièrement ; installe l'appli sur iOS.
+- **Données liées au navigateur** : vider les données du site efface les abonnements de cet appareil. Active la synchronisation ou exporte régulièrement ; installe l'appli sur iOS.
+- **Synchronisation** : reconnexion silencieuse à Google environ toutes les heures (pas de serveur) ; pas de chiffrement de bout en bout pour l'instant.

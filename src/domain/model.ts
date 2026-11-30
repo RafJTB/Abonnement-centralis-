@@ -50,6 +50,15 @@ export interface Category {
   color: string;
   /** Nom d'icône interne (voir l'interface). */
   icon: string;
+  /** Dernière modification (synchronisation). Absent pour les catégories par défaut jamais modifiées. */
+  updatedAt?: string;
+}
+
+/** Trace d'une suppression, pour qu'elle se propage aux autres appareils. */
+export interface Tombstone {
+  id: string;
+  kind: 'subscription' | 'category';
+  deletedAt: string;
 }
 
 export const PERIOD_PRESETS = {
@@ -156,6 +165,7 @@ export const categorySchema = objectSchema<Category>({
   name: f.string({ trim: true, min: 1, max: 40 }),
   color: f.refine(f.string(), (v) => /^#[0-9a-fA-F]{6}$/.test(v as string), 'Couleur invalide'),
   icon: f.string({ min: 1, max: 30 }),
+  updatedAt: f.optional(f.string()),
 });
 
 export function newId(): string {

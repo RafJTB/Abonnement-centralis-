@@ -15,7 +15,8 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } } },
   ],
   webServer: {
-    command: 'npm run build && npx vite preview --port 4173 --strictPort',
+    // Identifiant de test : en e2e, Google est simulé (voir e2e/sync.spec.ts)
+    command: 'VITE_GOOGLE_CLIENT_ID=test-client.apps.googleusercontent.com npm run build && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

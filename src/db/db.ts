@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { DEFAULT_CATEGORIES, LEGACY_DEFAULT_COLORS, type Category, type Subscription } from '../domain/model';
+import { DEFAULT_CATEGORIES, LEGACY_DEFAULT_COLORS, type Category, type Subscription, type Tombstone } from '../domain/model';
 import { DEFAULT_ALERT_SETTINGS, type AlertSettings } from '../domain/alerts';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -10,6 +10,8 @@ export interface Settings {
   alerts: AlertSettings;
   /** Date (ISO complète) du dernier export, pour rappeler de sauvegarder. */
   lastBackupAt?: string;
+  /** Dernière modification des délais d'alerte (synchronisation). */
+  alertsUpdatedAt?: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -22,6 +24,7 @@ export class AppDB extends Dexie {
   subscriptions!: EntityTable<Subscription, 'id'>;
   categories!: EntityTable<Category, 'id'>;
   settings!: EntityTable<Settings, 'key'>;
+  tombstones!: EntityTable<Tombstone, 'id'>;
 
   constructor(name = 'abonnements') {
     super(name);
@@ -45,6 +48,8 @@ export class AppDB extends Dexie {
           else if (cur.color.toLowerCase() === LEGACY_DEFAULT_COLORS[def.id]) await table.update(def.id, { color: def.color });
         }
       });
+    // v3 : traces de suppression pour la synchronisation entre appareils.
+    this.version(3).stores({ tombstones: 'id, kind' });
     this.on('populate', async (tx) => {
       await tx.table('categories').bulkAdd(DEFAULT_CATEGORIES);
       await tx.table('settings').add(DEFAULT_SETTINGS);

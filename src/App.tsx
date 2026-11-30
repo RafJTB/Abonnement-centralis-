@@ -18,6 +18,9 @@ import { useHoverGlow } from './hooks/useHoverGlow';
 import { useRoute } from './hooks/useRoute';
 import { useTheme } from './hooks/useTheme';
 import { usePwaUpdate } from './hooks/usePwa';
+import { onSignedIn, useAutoSync } from './sync/controller';
+import { bootRedirect } from './sync/boot';
+import { contentKey } from './sync/merge';
 import { TabBar } from './ui/TabBar';
 import { ToastProvider, useToast } from './ui/Toast';
 
@@ -34,6 +37,21 @@ function Shell() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const pwa = usePwaUpdate();
+
+  // Synchronisation : déclenchée 2,5 s après toute modification locale
+  useAutoSync(useMemo(() => contentKey({ app: 'abonnements-sync', schema: 1, updatedAt: '', subscriptions: subs, categories, tombstones: [], alerts: { ...settings.alerts, updatedAt: settings.alertsUpdatedAt ?? '' } }), [subs, categories, settings]));
+
+  // Retour de la connexion Google
+  useEffect(() => {
+    const r = bootRedirect;
+    if (r.kind === 'signed-in') {
+      onSignedIn();
+      if (!r.silent) toast({ message: 'Connecté à Google : synchronisation activée' });
+    } else if (r.kind === 'error') {
+      toast({ message: r.message, tone: 'error', duration: 7000 });
+    }
+    bootRedirect.kind = 'none';
+  }, []);
 
   useEffect(() => {
     if (pwa.needRefresh) {
