@@ -218,6 +218,12 @@
   .hero-emblem .o3 { animation-delay: -6s, -1.2s; }
   .hero-emblem .o4 { animation-delay: -9s, -1.8s; }
 }
+/* Lumière sur l'anneau : même sens que les points */
+.hero-orbit-comet { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 5px #c7d2fe) drop-shadow(0 0 2px #fff); }
+.hero-orbit-comet.back { z-index: 0; }
+.hero-orbit-comet.front { z-index: 2; }
+.hero-orbit-comet path { stroke-dasharray: 9 120; stroke-dashoffset: 9; animation: orbit-comet 3.6s linear infinite; }
+@keyframes orbit-comet { from { stroke-dashoffset: 9; } to { stroke-dashoffset: -100; } }
 /* Moitié basse de l'anneau (0–50 %) : devant la tuile ; moitié haute : derrière */
 @keyframes hero-orbit {
   0% { offset-distance: 0%; z-index: 3; }
@@ -226,7 +232,7 @@
   99.9% { z-index: 0; }
   100% { offset-distance: 100%; z-index: 3; }
 }
-@media (prefers-reduced-motion: reduce) { .hero-node, .hero-bars i, .hero-line, .hero-comet, .hero-tile, .hero-emblem .hero-node { animation: none !important; } .hero-comet { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-node, .hero-bars i, .hero-line, .hero-comet, .hero-orbit-comet path, .hero-tile, .hero-emblem .hero-node { animation: none !important; } .hero-comet, .hero-orbit-comet { display: none; } }
 
 @media (min-width: 761px) and (max-width: 1279px) {
   .hero-card { padding: 24px 26px; }

@@ -169,6 +169,7 @@ function HeroArt() {
       </div>
       <div className="hero-emblem">
         <span className="hero-orbit" />
+        <OrbitComet className="back" />
         <span className="hero-tile">
           <span className="hero-tile-side" />
           <span className="hero-tile-face">
@@ -177,12 +178,39 @@ function HeroArt() {
           </span>
         </span>
         <span className="hero-orbit front" />
+        <OrbitComet className="front" />
         <span className="hero-node o1" />
         <span className="hero-node o2" />
         <span className="hero-node o3" />
         <span className="hero-node o4" />
       </div>
     </div>
+  );
+}
+
+/** Lumière qui parcourt l'anneau (ellipse 250 × 92 inclinée de −20°).
+    Deux couches : derrière la tuile (moitié haute) et devant (moitié basse, découpée). */
+function OrbitComet({ className }: { className: 'back' | 'front' }) {
+  const clip = `orbit-clip-${className}`;
+  return (
+    <svg className={`hero-orbit-comet ${className}`} viewBox="0 0 260 150" aria-hidden="true">
+      <g transform="rotate(-20 130 75)">
+        {className === 'front' && (
+          <clipPath id={clip}>
+            <rect x="0" y="75" width="260" height="80" />
+          </clipPath>
+        )}
+        <path
+          d="M254 75 A124 45 0 1 1 6 75 A124 45 0 1 1 254 75"
+          pathLength={100}
+          fill="none"
+          stroke="#eef2ff"
+          strokeWidth="3"
+          strokeLinecap="round"
+          clipPath={className === 'front' ? `url(#${clip})` : undefined}
+        />
+      </g>
+    </svg>
   );
 }
 
