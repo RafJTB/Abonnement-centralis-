@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { startHeroComet } from './heroComet';
 import { answer } from '../../assistant/localEngine';
 import { computeAlerts } from '../../domain/alerts';
 import { chargesBetween, monthCharges, monthlyCents, recurringTotals, upcomingCharges } from '../../domain/costs';
@@ -143,8 +144,20 @@ function HeroArt() {
     return () => ro.disconnect();
   }, []);
   const d = smoothPath(CURVE, size.w, size.h);
+  // Une seule lumière pour tous les traits (courbe → anneau → courbe), recalculée si la taille change
+  const artRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = artRef.current;
+    if (!el) return;
+    let stop = () => {};
+    const raf = requestAnimationFrame(() => (stop = startHeroComet(el)));
+    return () => {
+      cancelAnimationFrame(raf);
+      stop();
+    };
+  }, [d]);
   return (
-    <div className="hero-art" aria-hidden="true">
+    <div className="hero-art" aria-hidden="true" ref={artRef}>
       <span className="hero-glow" />
       <div className="hero-plot" ref={plotRef}>
       <div className="hero-bars">
