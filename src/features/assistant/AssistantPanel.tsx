@@ -203,6 +203,14 @@ export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate,
         )}
       </header>
 
+      <div className="assistant-chips" role="group" aria-label="Suggestions">
+        {SUGGESTIONS.map((q) => (
+          <button key={q} type="button" className="chat-chip" onClick={() => send(q)} disabled={busy}>
+            {q}
+          </button>
+        ))}
+      </div>
+
       <div className="assistant-body" ref={listRef} aria-live="polite">
         {conversation.length === 0 ? (
           <div className="assistant-intro">
@@ -214,13 +222,6 @@ export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate,
                 Pose une question sur tes abonnements : je calcule à partir de tes données, sans rien envoyer.
                 {aiOn ? ` Pour les questions libres, je passe la main à ${providerName(ai.provider)}.` : ''}
               </p>
-            </div>
-            <div className="chat-chips intro">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" className="chat-chip" onClick={() => send(s)}>
-                  {s}
-                </button>
-              ))}
             </div>
           </div>
         ) : (

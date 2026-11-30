@@ -49,3 +49,42 @@ test('grand écran : panneau de droite toujours visible', async ({ page, isMobil
   await page.getByRole('main').evaluate((m) => m.scrollTo(0, 400));
   expect((await side.boundingBox())?.y).toBe(before?.y);
 });
+
+for (const [w, h, tileW, tileH, listH, assistantH] of [
+  [1920, 1080, 295, 109, 439, 752],
+  [1440, 900, 175, 140, 228, 572],
+] as const) {
+  test(`accueil ${w}×${h} : dimensions du Transcripteur, page à hauteur d'écran`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'grand écran uniquement');
+    await page.setViewportSize({ width: w, height: h });
+    await loadSamples(page);
+    // Laisse finir l'animation d'entrée de la page
+    await expect.poll(async () => Math.round((await page.locator('.hero-card').boundingBox())!.y)).toBe(78);
+    const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+    const near = (a: number, b: number, tol = 3) => expect(Math.abs(a - b), `${a} ≈ ${b}`).toBeLessThanOrEqual(tol);
+    const top = await box('.topbar');
+    near(top.height, 78);
+    const search = await box('.topsearch');
+    near(search.width, 560);
+    near(search.height, 46);
+    const hero = await box('.hero-card');
+    near(hero.height, 190);
+    near(hero.y, 78);
+    const kpi = await box('.kpi');
+    near(kpi.width, tileW);
+    near(kpi.height, tileH);
+    near((await box('.panel-up')).height, listH);
+    const insights = await box('.panel-insights');
+    near(insights.height, 204);
+    const quick = await box('.side .quick');
+    near(quick.width, 360);
+    near(quick.height, 216);
+    const assistant = await box('.side .assistant');
+    near(assistant.height, assistantH);
+    // Bas d'Insights et d'Assistant alignés à 18 px du bas ; la page ne défile pas
+    near(insights.y + insights.height, h - 18);
+    near(assistant.y + assistant.height, h - 18);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(h);
+    expect(await page.locator('.main').evaluate((m) => m.scrollHeight - m.clientHeight)).toBeLessThanOrEqual(1);
+  });
+}

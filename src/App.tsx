@@ -27,7 +27,7 @@ import { Sheet } from './ui/Sheet';
 import { AssistantPanel } from './features/assistant/AssistantPanel';
 import { QuickAnalysis } from './features/assistant/QuickAnalysis';
 import { ask as askAssistant } from './assistant/conversation';
-import { IMPORT_FLAG, useFirstName, useMediaQuery, useOnline } from './hooks/usePrefs';
+import { useFirstName, useMediaQuery, useOnline } from './hooks/usePrefs';
 import { ToastProvider, useToast } from './ui/Toast';
 
 function Shell() {
@@ -198,7 +198,7 @@ function Shell() {
         onSettings={() => go('reglages')}
       />
       <div className="workspace-body">
-      <main className="main" key={route}>
+      <main className={`main ${route === 'accueil' ? 'is-home' : ''}`} key={route}>
         {!online && (
           <p className="offline-chip phone-only" role="status">
             Hors ligne : tes données restent disponibles
@@ -213,14 +213,6 @@ function Shell() {
             firstName={firstName}
             sidePanel={docked}
             onAdd={openAdd}
-            onImport={() => {
-              try {
-                sessionStorage.setItem(IMPORT_FLAG, '1');
-              } catch {
-                /* ignoré */
-              }
-              go('reglages');
-            }}
             onOpen={setDetailId}
             onSeeAgenda={() => go('agenda')}
             onSeeList={() => go('abonnements')}
