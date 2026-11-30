@@ -92,3 +92,22 @@ for (const [w, h, tileW, tileH, listH, assistantH] of [
     expect(await page.locator('.main').evaluate((m) => m.scrollHeight - m.clientHeight)).toBeLessThanOrEqual(1);
   });
 }
+
+test('en-tête : déplier le menu ne relance pas la lumière et ne la perd pas', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'menu latéral sur ordinateur');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await loadSamples(page);
+  const progress = () =>
+    page.evaluate(() => Number(document.querySelector('.hero-trail path')?.getAnimations()[0]?.currentTime ?? -1));
+  await expect.poll(progress).toBeGreaterThan(1500);
+  for (const gap of [230, 80, 400]) {
+    await page.getByRole('button', { name: /Réduire le menu|Ouvrir le menu/ }).click();
+    await page.waitForTimeout(gap);
+    await page.getByRole('button', { name: /Réduire le menu|Ouvrir le menu/ }).click();
+    await page.waitForTimeout(700);
+    // Calque sous la tuile + calque devant : toujours là
+    await expect(page.locator('.hero-trail')).toHaveCount(2);
+    // La lumière reprend où elle était : elle ne retombe pas dans la pause de départ (1,2 s)
+    expect(await progress()).toBeGreaterThan(1200);
+  }
+});

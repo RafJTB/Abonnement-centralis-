@@ -15,17 +15,43 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type Pt = { x: number; y: number };
 
-/** Points d'un tracé, en coordonnées de la zone `origin`. */
-function sample(path: SVGPathElement, n: number, origin: DOMRect): Pt[] | null {
-  const ctm = path.getScreenCTM();
+/** Matrice écran → passage dans les coordonnées de la zone `origin`. */
+function toOrigin(el: SVGGraphicsElement, origin: DOMRect, pts: Pt[]): Pt[] | null {
+  const ctm = el.getScreenCTM();
   if (!ctm) return null;
-  const len = path.getTotalLength();
-  const out: Pt[] = [];
-  for (let i = 0; i <= n; i++) {
-    const p = path.getPointAtLength((len * i) / n).matrixTransform(ctm);
-    out.push({ x: p.x - origin.left, y: p.y - origin.top });
+  return pts.map((p) => {
+    const q = new DOMPoint(p.x, p.y).matrixTransform(ctm);
+    return { x: q.x - origin.left, y: q.y - origin.top };
+  });
+}
+
+/** Points de la courbe calculés directement depuis ses segments de Bézier (« M x y C … »).
+    Bien plus rapide que getPointAtLength, qui bloquait l'affichage au redimensionnement. */
+function curvePoints(d: string, perSegment = 24): Pt[] {
+  const n = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const out: Pt[] = [{ x: n[0]!, y: n[1]! }];
+  for (let k = 2; k + 5 < n.length; k += 6) {
+    const p0 = out[out.length - 1]!;
+    const [x1, y1, x2, y2, x3, y3] = n.slice(k, k + 6) as [number, number, number, number, number, number];
+    for (let i = 1; i <= perSegment; i++) {
+      const t = i / perSegment;
+      const u = 1 - t;
+      out.push({
+        x: u * u * u * p0.x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
+        y: u * u * u * p0.y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3,
+      });
+    }
   }
   return out;
+}
+
+/** Points de l'anneau : ellipse (centre 130,75, rayons 124 × 45) dans le repère du tracé,
+    départ à droite puis sens horaire (moitié basse d'abord), comme le tracé SVG. */
+function ringPoints(n = 160): Pt[] {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return { x: 130 + 124 * Math.cos(a), y: 75 + 45 * Math.sin(a) };
+  });
 }
 
 function lengthOf(pts: Pt[]): number {
@@ -41,6 +67,8 @@ function svgLayer(cls: string, w: number, h: number): SVGSVGElement {
   svg.setAttribute('class', `hero-trail ${cls}`);
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.setAttribute('aria-hidden', 'true');
+  // Pendant un redimensionnement, le calque suit la carte en attendant le nouveau tracé
+  svg.setAttribute('preserveAspectRatio', 'none');
   return svg;
 }
 
@@ -67,20 +95,24 @@ function pop(art: HTMLElement, x: number, y: number, text: string) {
   art.appendChild(el);
 }
 
-export function startHeroComet(art: HTMLElement, amounts: string[] = []): () => void {
+/** Arrête l'animation et renvoie où elle en était dans son cycle (0–1), ou null si elle n'avait pas commencé. */
+export type HeroCometStop = () => number | null;
+
+const noop: HeroCometStop = () => null;
+
+export function startHeroComet(art: HTMLElement, amounts: string[] = [], phase: number | null = null): HeroCometStop {
   const curve = art.querySelector<SVGPathElement>('.hero-line');
   const orbit = art.querySelector<SVGPathElement>('.hero-orbit-geom path');
   const emblem = art.querySelector<HTMLElement>('.hero-emblem');
-  if (!curve || typeof curve.animate !== 'function') return () => {};
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
+  if (!curve || typeof curve.animate !== 'function') return noop;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return noop;
 
   const box = art.getBoundingClientRect();
-  if (!box.width || !box.height) return () => {};
-  const N = 400;
-  const c = sample(curve, N, box);
-  if (!c) return () => {};
+  if (!box.width || !box.height) return noop;
+  const c = toOrigin(curve, box, curvePoints(curve.getAttribute('d') ?? ''));
+  if (!c || c.length < 2) return noop;
   const ringVisible = !!orbit && !!emblem && emblem.getBoundingClientRect().width > 0;
-  const o = ringVisible ? sample(orbit!, 300, box) : null;
+  const o = ringVisible ? toOrigin(orbit!, box, ringPoints(160)) : null;
 
   // Premier croisement de la courbe avec l'anneau
   let ia = -1;
@@ -113,7 +145,8 @@ export function startHeroComet(art: HTMLElement, amounts: string[] = []): () => 
   let route: Pt[] = c;
   if (o && ia >= 0) {
     const ring = o.slice(0, -1); // dernier point = premier (boucle fermée)
-    const lap = [...ring.slice(jb), ...ring.slice(0, jb), ring[jb]!];
+    const j0 = jb % ring.length; // le dernier point de l'anneau est aussi le premier
+    const lap = [...ring.slice(j0), ...ring.slice(0, j0), ring[j0]!];
     route = [...c.slice(0, ia + 1), ...lap, ...c.slice(ia)];
   }
   const total = lengthOf(route);
@@ -171,6 +204,8 @@ export function startHeroComet(art: HTMLElement, amounts: string[] = []): () => 
       { duration, iterations: Infinity, delay: 1200, easing: 'linear' },
     );
   });
+  // Reprise après un redimensionnement : la lumière continue là où elle était
+  if (phase !== null) anims.forEach((a) => (a.currentTime = 1200 + phase * duration));
 
   // Quand la lumière passe sur un point blanc (courbe ou anneau, s'il est devant la tuile) : « +montant »
   const cum = [0];
@@ -224,10 +259,13 @@ export function startHeroComet(art: HTMLElement, amounts: string[] = []): () => 
   raf = requestAnimationFrame(tick);
 
   return () => {
+    const t = Number(anims[0]?.currentTime ?? 0) - 1200;
+    const at = t < 0 ? null : (t % duration) / duration;
     cancelAnimationFrame(raf);
     art.querySelectorAll('.hero-pop').forEach((x) => x.remove());
     anims.forEach((a) => a.cancel());
     back.remove();
     front?.remove();
+    return at;
   };
 }

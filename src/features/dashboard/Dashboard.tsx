@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { startHeroComet } from './heroComet';
+import { startHeroComet, type HeroCometStop } from './heroComet';
 import { answer } from '../../assistant/localEngine';
 import { computeAlerts } from '../../domain/alerts';
 import { chargesBetween, monthCharges, monthlyCents, recurringTotals, upcomingCharges } from '../../domain/costs';
@@ -144,18 +144,26 @@ function HeroArt({ amounts }: { amounts: string }) {
     return () => ro.disconnect();
   }, []);
   const d = smoothPath(CURVE, size.w, size.h);
-  // Une seule lumière pour tous les traits (courbe → anneau → courbe), recalculée si la taille change
+  // Une seule lumière pour tous les traits (courbe → anneau → courbe).
+  // Le tracé n'est recalculé qu'une fois la taille stabilisée (ex. menu qui se déplie),
+  // et la lumière reprend là où elle était.
   const artRef = useRef<HTMLDivElement>(null);
+  const [settled, setSettled] = useState(d);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(d), 220);
+    return () => window.clearTimeout(t);
+  }, [d]);
+  const phase = useRef<number | null>(null);
   useEffect(() => {
     const el = artRef.current;
     if (!el) return;
-    let stop = () => {};
-    const raf = requestAnimationFrame(() => (stop = startHeroComet(el, amounts.split('|').filter(Boolean))));
+    let stop: HeroCometStop | null = null;
+    const raf = requestAnimationFrame(() => (stop = startHeroComet(el, amounts.split('|').filter(Boolean), phase.current)));
     return () => {
       cancelAnimationFrame(raf);
-      stop();
+      if (stop) phase.current = stop();
     };
-  }, [d, amounts]);
+  }, [settled, amounts]);
   return (
     <div className="hero-art" aria-hidden="true" ref={artRef}>
       <span className="hero-glow" />
