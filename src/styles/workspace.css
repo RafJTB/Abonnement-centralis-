@@ -456,3 +456,30 @@ button.chat-item:hover { background: rgb(var(--ov) / 0.09); }
   align-self: center; width: fit-content; margin: 0 auto 12px; padding: 6px 12px; border-radius: 99px;
   font-size: 12.5px; font-weight: 600; color: var(--warn-text); background: rgb(242 178 76 / 0.14); border: 1px solid rgb(242 178 76 / 0.3);
 }
+
+/* ---------- Panneaux étroits (iPad, petits portables) ---------- */
+/* Analyse rapide : l'anneau rétrécit pour laisser la place aux pourcentages */
+.quick { container-type: inline-size; }
+.quick-legend .num { flex: none; white-space: nowrap; }
+@container (max-width: 300px) {
+  .quick-body { gap: 12px; }
+  .quick-ring svg { width: 108px; height: 108px; }
+  .quick-center b { font-size: 16px; }
+  .quick-legend button { font-size: 13px; gap: 7px; padding: 4px 2px; }
+}
+@container (max-width: 250px) {
+  .quick-ring svg { width: 92px; height: 92px; }
+  .quick-center b { font-size: 14px; }
+}
+/* Assistant : la portée et « Brancher une IA » ne se chevauchent plus */
+.assistant-tools { flex-wrap: wrap; row-gap: 6px; }
+.scope { flex: 0 1 auto; max-width: 100%; }
+.scope select { min-width: 0; max-width: 100%; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-tools .link.small { flex: none; margin-left: auto; }
+/* Tablette en portrait : cartes sous la page un peu plus hautes */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .side > * { height: 420px; }
+}
+/* La colonne de la légende ne prend que la place disponible (sinon elle s'élargit au texte) */
+.quick-legend { grid-template-columns: minmax(0, 1fr); }
+.quick-legend li { min-width: 0; }

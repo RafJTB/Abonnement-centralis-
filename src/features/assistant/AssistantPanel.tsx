@@ -80,7 +80,8 @@ export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate,
 
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    // Rien à faire défiler tant qu'il n'y a pas de conversation : le message d'accueil reste en haut
+    if (el && conversation.length) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [conversation]);
 
   const send = (q: string) => {
