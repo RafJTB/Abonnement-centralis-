@@ -1,25 +1,29 @@
 /**
- * Une seule lumière blanche parcourt tous les traits de l'en-tête :
+ * Une seule lumière blanche parcourt tous les traits de l'en-tête, en continu :
  * la courbe jusqu'à l'anneau du logo, un tour complet de l'anneau, puis la fin de la courbe.
- * Le point de relais (croisement courbe / anneau) est calculé à la taille réelle de l'écran.
+ *
+ * Pour qu'il n'y ait aucune coupure, on construit UN seul tracé (courbe → anneau → courbe)
+ * à partir des positions réelles à l'écran, et un seul trait lumineux le parcourt.
+ * Ce tracé est dessiné deux fois : sous la tuile (partout) et au-dessus de la tuile,
+ * limité à la moitié avant de l'anneau (masque) pour que la lumière passe devant le logo en bas.
  */
 
-const CURVE_DASH = 7; // longueur de la lumière sur la courbe (sur 100)
-const ORBIT_DASH = 9; // longueur de la lumière sur l'anneau (sur 100)
-const TRAVEL_MS = 6000; // durée du trajet complet
+const TRAIL_PX = 70; // longueur de la lumière, en pixels
+const SPEED = 0.42; // vitesse, en pixels par milliseconde
 const PAUSE_MS = 1200; // pause avant de recommencer
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type Pt = { x: number; y: number };
 
-/** Points de la courbe ou de l'anneau, en coordonnées écran. */
-function sample(path: SVGPathElement, n: number): Pt[] | null {
+/** Points d'un tracé, en coordonnées de la zone `origin`. */
+function sample(path: SVGPathElement, n: number, origin: DOMRect): Pt[] | null {
   const ctm = path.getScreenCTM();
   if (!ctm) return null;
   const len = path.getTotalLength();
   const out: Pt[] = [];
   for (let i = 0; i <= n; i++) {
     const p = path.getPointAtLength((len * i) / n).matrixTransform(ctm);
-    out.push({ x: p.x, y: p.y });
+    out.push({ x: p.x - origin.left, y: p.y - origin.top });
   }
   return out;
 }
@@ -30,24 +34,46 @@ function lengthOf(pts: Pt[]): number {
   return l;
 }
 
+const toD = (pts: Pt[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+
+function svgLayer(cls: string, w: number, h: number): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', `hero-trail ${cls}`);
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('aria-hidden', 'true');
+  return svg;
+}
+
+function trailPath(d: string): SVGPathElement {
+  const p = document.createElementNS(SVG_NS, 'path');
+  p.setAttribute('d', d);
+  p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', '#eef2ff');
+  p.setAttribute('stroke-width', '3.5');
+  p.setAttribute('stroke-linecap', 'round');
+  p.setAttribute('stroke-linejoin', 'round');
+  return p;
+}
+
 export function startHeroComet(art: HTMLElement): () => void {
-  const curve = art.querySelector<SVGPathElement>('.hero-comet');
-  const orbits = [...art.querySelectorAll<SVGPathElement>('.hero-orbit-comet path')];
+  const curve = art.querySelector<SVGPathElement>('.hero-line');
+  const orbit = art.querySelector<SVGPathElement>('.hero-orbit-geom path');
+  const emblem = art.querySelector<HTMLElement>('.hero-emblem');
   if (!curve || typeof curve.animate !== 'function') return () => {};
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
 
-  const N = 240;
-  const c = sample(curve, N);
+  const box = art.getBoundingClientRect();
+  if (!box.width || !box.height) return () => {};
+  const N = 400;
+  const c = sample(curve, N, box);
   if (!c) return () => {};
-  const curveLen = lengthOf(c);
+  const ringVisible = !!orbit && !!emblem && emblem.getBoundingClientRect().width > 0;
+  const o = ringVisible ? sample(orbit!, 300, box) : null;
 
-  // Premier croisement de la courbe avec l'anneau (si l'anneau est affiché)
-  const o = orbits[0] && orbits[0].getBoundingClientRect().width > 0 ? sample(orbits[0], N) : null;
-  let fa = 1; // part de la courbe avant le relais
-  let fb = 0; // position de départ sur l'anneau
-  let orbitLen = 0;
+  // Premier croisement de la courbe avec l'anneau
+  let ia = -1;
+  let jb = 0;
   if (o) {
-    // Distance de chaque point de la courbe à l'anneau, puis premier minimum proche de zéro
     const near = c.map((pc) => {
       let dmin = Infinity;
       let jmin = 0;
@@ -60,68 +86,83 @@ export function startHeroComet(art: HTMLElement): () => void {
       });
       return { dmin, jmin };
     });
-    for (let i = 0; i <= N; i++) {
+    for (let i = 0; i < near.length; i++) {
       const cur = near[i]!;
       const next = near[i + 1];
-      if (cur.dmin < 6 && (!next || cur.dmin <= next.dmin)) {
-        fa = i / N;
-        fb = cur.jmin / N;
+      if (cur.dmin < 5 && (!next || cur.dmin <= next.dmin)) {
+        ia = i;
+        jb = cur.jmin;
         break;
       }
     }
-    if (fa < 1) orbitLen = lengthOf(o);
   }
 
-  const speed = (curveLen + orbitLen) / TRAVEL_MS;
-  const tA = (curveLen * fa) / speed;
-  const tB = orbitLen / speed;
-  const tC = (curveLen * (1 - fa)) / speed + (CURVE_DASH / 100) * curveLen / speed;
-  const total = tA + tB + tC + PAUSE_MS;
-  const a = tA / total;
-  const b = (tA + tB) / total;
-  const e = (tA + tB + tC) / total;
-  const pA = fa * 100;
+  // Tracé unique : courbe → tour d'anneau depuis le croisement → reste de la courbe
+  let route: Pt[] = c;
+  if (o && ia >= 0) {
+    const ring = o.slice(0, -1); // dernier point = premier (boucle fermée)
+    const lap = [...ring.slice(jb), ...ring.slice(0, jb), ring[jb]!];
+    route = [...c.slice(0, ia + 1), ...lap, ...c.slice(ia)];
+  }
+  const total = lengthOf(route);
+  const dash = (TRAIL_PX / total) * 100;
+  const d = toD(route);
 
-  const opts: KeyframeAnimationOptions = { duration: total, iterations: Infinity, delay: 1200, easing: 'linear' };
-  const anims: Animation[] = [];
+  const back = svgLayer('back', box.width, box.height);
+  const backPath = trailPath(d);
+  back.appendChild(backPath);
+  const paths = [backPath];
 
-  // Lumière sur la courbe : tête en p → décalage = longueur − p
-  curve.style.strokeDasharray = `${CURVE_DASH} 200`;
-  anims.push(
-    curve.animate(
+  let front: SVGSVGElement | null = null;
+  if (o && ia >= 0) {
+    // Moitié avant de l'anneau = première moitié du tracé de l'anneau (elle passe sous la tuile, en bas)
+    front = svgLayer('front', box.width, box.height);
+    const id = `hero-front-${Math.random().toString(36).slice(2, 8)}`;
+    const mask = document.createElementNS(SVG_NS, 'mask');
+    mask.setAttribute('id', id);
+    mask.setAttribute('maskUnits', 'userSpaceOnUse');
+    const arc = document.createElementNS(SVG_NS, 'path');
+    arc.setAttribute('d', toD(o.slice(0, Math.floor(o.length / 2) + 1)));
+    arc.setAttribute('fill', 'none');
+    arc.setAttribute('stroke', '#fff');
+    arc.setAttribute('stroke-width', '16');
+    arc.setAttribute('stroke-linecap', 'round');
+    mask.appendChild(arc);
+    const defs = document.createElementNS(SVG_NS, 'defs');
+    defs.appendChild(mask);
+    front.appendChild(defs);
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('mask', `url(#${id})`);
+    const frontPath = trailPath(d);
+    g.appendChild(frontPath);
+    front.appendChild(g);
+    paths.push(frontPath);
+  }
+
+  // Sous la tuile : juste après la zone de la courbe ; au-dessus : après le logo
+  const plot = art.querySelector('.hero-plot');
+  plot?.after(back);
+  if (front) art.appendChild(front);
+
+  const travel = (total + TRAIL_PX) / SPEED;
+  const duration = travel + PAUSE_MS;
+  const end = travel / duration;
+  const anims = paths.map((p) => {
+    p.setAttribute('pathLength', '100');
+    p.style.strokeDasharray = `${dash} ${100 + dash}`;
+    return p.animate(
       [
-        { offset: 0, strokeDashoffset: CURVE_DASH, opacity: 1 },
-        { offset: a, strokeDashoffset: CURVE_DASH - pA, opacity: 1 },
-        { offset: a, strokeDashoffset: CURVE_DASH - pA, opacity: 0 },
-        { offset: b, strokeDashoffset: CURVE_DASH - pA, opacity: 0 },
-        { offset: b, strokeDashoffset: CURVE_DASH - pA, opacity: 1 },
-        { offset: e, strokeDashoffset: CURVE_DASH - 100 - CURVE_DASH, opacity: 1 },
-        { offset: 1, strokeDashoffset: CURVE_DASH - 100 - CURVE_DASH, opacity: 0 },
+        { offset: 0, strokeDashoffset: dash },
+        { offset: end, strokeDashoffset: -100 },
+        { offset: 1, strokeDashoffset: -100 },
       ],
-      opts,
-    ),
-  );
+      { duration, iterations: Infinity, delay: 1200, easing: 'linear' },
+    );
+  });
 
-  // Lumière sur l'anneau : un tour complet à partir du point de relais (motif de période 100 → il boucle)
-  if (orbitLen) {
-    const q0 = fb * 100;
-    for (const p of orbits) {
-      p.style.strokeDasharray = `${ORBIT_DASH} ${100 - ORBIT_DASH}`;
-      anims.push(
-        p.animate(
-          [
-            { offset: 0, strokeDashoffset: ORBIT_DASH - q0, opacity: 0 },
-            { offset: a, strokeDashoffset: ORBIT_DASH - q0, opacity: 0 },
-            { offset: a, strokeDashoffset: ORBIT_DASH - q0, opacity: 1 },
-            { offset: b, strokeDashoffset: ORBIT_DASH - q0 - 100, opacity: 1 },
-            { offset: b, strokeDashoffset: ORBIT_DASH - q0 - 100, opacity: 0 },
-            { offset: 1, strokeDashoffset: ORBIT_DASH - q0 - 100, opacity: 0 },
-          ],
-          opts,
-        ),
-      );
-    }
-  }
-
-  return () => anims.forEach((x) => x.cancel());
+  return () => {
+    anims.forEach((a) => a.cancel());
+    back.remove();
+    front?.remove();
+  };
 }

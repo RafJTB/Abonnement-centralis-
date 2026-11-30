@@ -174,7 +174,6 @@ function HeroArt() {
           </linearGradient>
         </defs>
         <path className="hero-line" d={d} pathLength={100} fill="none" stroke="url(#hero-curve-g)" strokeWidth="2.5" strokeLinecap="round" />
-        <path className="hero-comet" d={d} pathLength={100} fill="none" stroke="#e0e7ff" strokeWidth="3.5" strokeLinecap="round" />
       </svg>
       {NODES.map((n, i) => (
         <span key={n} className="hero-node" style={{ left: `${CURVE[n]![0]}%`, top: `${CURVE[n]![1]}%`, animationDelay: `${(i * 0.37).toFixed(2)}s` }} />
@@ -182,7 +181,7 @@ function HeroArt() {
       </div>
       <div className="hero-emblem">
         <span className="hero-orbit" />
-        <OrbitComet className="back" />
+        <OrbitGeom />
         <span className="hero-tile">
           <span className="hero-tile-side" />
           <span className="hero-tile-face">
@@ -191,7 +190,6 @@ function HeroArt() {
           </span>
         </span>
         <span className="hero-orbit front" />
-        <OrbitComet className="front" />
         <span className="hero-node o1" />
         <span className="hero-node o2" />
         <span className="hero-node o3" />
@@ -201,27 +199,13 @@ function HeroArt() {
   );
 }
 
-/** Lumière qui parcourt l'anneau (ellipse 250 × 92 inclinée de −20°).
-    Deux couches : derrière la tuile (moitié haute) et devant (moitié basse, découpée). */
-function OrbitComet({ className }: { className: 'back' | 'front' }) {
-  const clip = `orbit-clip-${className}`;
+/** Géométrie de l'anneau (ellipse 248 × 90 inclinée de −20°), invisible : sert au tracé de la lumière.
+    Sens : départ à droite, puis moitié basse (devant la tuile) et moitié haute (derrière). */
+function OrbitGeom() {
   return (
-    <svg className={`hero-orbit-comet ${className}`} viewBox="0 0 260 150" aria-hidden="true">
+    <svg className="hero-orbit-geom" viewBox="0 0 260 150" aria-hidden="true">
       <g transform="rotate(-20 130 75)">
-        {className === 'front' && (
-          <clipPath id={clip}>
-            <rect x="0" y="75" width="260" height="80" />
-          </clipPath>
-        )}
-        <path
-          d="M254 75 A124 45 0 1 1 6 75 A124 45 0 1 1 254 75"
-          pathLength={100}
-          fill="none"
-          stroke="#eef2ff"
-          strokeWidth="3"
-          strokeLinecap="round"
-          clipPath={className === 'front' ? `url(#${clip})` : undefined}
-        />
+        <path d="M254 75 A124 45 0 1 1 6 75 A124 45 0 1 1 254 75" fill="none" stroke="none" />
       </g>
     </svg>
   );
