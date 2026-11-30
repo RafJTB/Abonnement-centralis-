@@ -2,11 +2,25 @@ import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 const HOUR = 60 * 60 * 1000;
+/** Fenêtre de démarrage pendant laquelle une mise à jour s'applique toute seule. */
+const STARTUP_WINDOW_MS = 20_000;
+
+// L'utilisateur a-t-il commencé à interagir ? (après, on ne recharge plus sans son accord)
+let interacted = false;
+if (typeof window !== 'undefined') {
+  const mark = () => {
+    interacted = true;
+  };
+  window.addEventListener('pointerdown', mark, { once: true, capture: true });
+  window.addEventListener('keydown', mark, { once: true, capture: true });
+}
 
 /**
  * Service worker : précharge l'appli pour le hors-ligne et vérifie les mises à jour
- * au retour sur l'appli et toutes les heures. Une nouvelle version n'est appliquée
- * que quand l'utilisateur le décide.
+ * au démarrage, au retour sur l'appli et toutes les heures.
+ * - Trouvée au démarrage (avant toute interaction) : appliquée tout de suite,
+ *   il n'y a encore rien à perdre.
+ * - Trouvée en cours d'utilisation : message « Mettre à jour », l'utilisateur décide.
  */
 export function usePwaUpdate() {
   const {
@@ -19,12 +33,19 @@ export function usePwaUpdate() {
       const check = () => {
         if (document.visibilityState === 'visible' && navigator.onLine) void reg.update().catch(() => {});
       };
+      check(); // dès le démarrage : une version publiée depuis la dernière visite est trouvée tout de suite
       document.addEventListener('visibilitychange', check);
       window.setInterval(check, HOUR);
     },
   });
+
+  const startup = needRefresh && !interacted && performance.now() < STARTUP_WINDOW_MS;
+  useEffect(() => {
+    if (startup) void updateServiceWorker(true);
+  }, [startup, updateServiceWorker]);
+
   return {
-    needRefresh,
+    needRefresh: needRefresh && !startup,
     offlineReady,
     apply: () => void updateServiceWorker(true),
     dismiss: () => {
