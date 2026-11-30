@@ -58,7 +58,7 @@ async function connect(page: Page) {
   await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
   await expect(page.getByText('Connecté à Google : synchronisation activée')).toBeVisible();
   await expect(page.getByText('moi@gmail.com')).toBeVisible();
-  await expect(page.getByText(/Synchronisé/)).toBeVisible();
+  await expect(page.getByText(/^Synchronisé (à|il)/)).toBeVisible();
 }
 
 test.describe('synchronisation Google Drive', () => {
@@ -111,7 +111,7 @@ test.describe('synchronisation Google Drive', () => {
     await page.reload();
     await expect(page.getByText('Reconnexion nécessaire')).toBeVisible();
     await page.getByRole('button', { name: 'Se reconnecter' }).click();
-    await expect(page.getByText(/Synchronisé/)).toBeVisible();
+    await expect(page.getByText(/^Synchronisé (à|il)/)).toBeVisible();
     await ctx.close();
   });
 
@@ -130,7 +130,7 @@ test.describe('synchronisation Google Drive', () => {
       localStorage.removeItem('abonnements.google.silentAt');
     });
     await page.reload();
-    await expect(page.getByText(/Synchronisé/)).toBeVisible();
+    await expect(page.getByText(/^Synchronisé (à|il)/)).toBeVisible();
     await expect(page.getByText('Connecté à Google : synchronisation activée')).toHaveCount(0); // silencieux
     expect(silentAsked).toBe(true);
     await ctx.close();
