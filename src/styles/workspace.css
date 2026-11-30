@@ -492,7 +492,9 @@ button.chat-item:hover { background: rgb(var(--ov) / 0.09); }
   .hero-lead { font-size: 15px; margin-top: 8px; }
   .hero-card { min-height: 170px; }
   /* Logo € et anneau réduits d'un tiers, collés au bord droit */
-  .hero-emblem { right: 2%; transform: translateY(-50%) scale(0.64); transform-origin: right center; }
+  .hero-emblem { right: 2%; transform: translateY(-50%) scale(0.7); transform-origin: right center; }
+  /* Trait de l'anneau un peu plus épais pour rester visible une fois réduit */
+  .hero-orbit { border-width: 2.6px; }
   .hero-glow { width: 220px; height: 220px; }
   .panel-head h2, .quick-head h2, .assistant-head h2 { font-size: 16px; }
 }

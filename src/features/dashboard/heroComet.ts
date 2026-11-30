@@ -109,10 +109,36 @@ export function startHeroComet(art: HTMLElement, amounts: string[] = [], phase: 
 
   const box = art.getBoundingClientRect();
   if (!box.width || !box.height) return noop;
-  const c = toOrigin(curve, box, curvePoints(curve.getAttribute('d') ?? ''));
+  // Sans getScreenCTM (Safari l'oublie quand un parent est réduit par transform) :
+  // la courbe est tracée en pixels dans un SVG dont la viewBox vaut sa taille → simple décalage
+  const svg = curve.ownerSVGElement;
+  const sr = svg?.getBoundingClientRect();
+  const vb = svg?.viewBox.baseVal;
+  const c =
+    sr && vb && vb.width && vb.height
+      ? curvePoints(curve.getAttribute('d') ?? '').map((p) => ({
+          x: sr.left - box.left + (p.x * sr.width) / vb.width,
+          y: sr.top - box.top + (p.y * sr.height) / vb.height,
+        }))
+      : toOrigin(curve, box, curvePoints(curve.getAttribute('d') ?? ''));
   if (!c || c.length < 2) return noop;
   const ringVisible = !!orbit && !!emblem && emblem.getBoundingClientRect().width > 0;
-  const o = ringVisible ? toOrigin(orbit!, box, ringPoints(160)) : null;
+  // Anneau : ellipse du repère 260 × 150 du logo, tournée de −20°, puis mise à l'échelle réelle
+  // du bloc logo (getBoundingClientRect tient compte de la réduction sur tablette, partout)
+  let o: Pt[] | null = null;
+  if (ringVisible) {
+    const er = emblem!.getBoundingClientRect();
+    const sx = er.width / 260;
+    const sy = er.height / 150;
+    const a = (-20 * Math.PI) / 180;
+    o = ringPoints(160).map((p) => {
+      const dx = p.x - 130;
+      const dy = p.y - 75;
+      const x = 130 + dx * Math.cos(a) - dy * Math.sin(a);
+      const y = 75 + dx * Math.sin(a) + dy * Math.cos(a);
+      return { x: er.left - box.left + x * sx, y: er.top - box.top + y * sy };
+    });
+  }
 
   // Premier croisement de la courbe avec l'anneau
   let ia = -1;
