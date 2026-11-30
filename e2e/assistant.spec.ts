@@ -100,6 +100,17 @@ test('en-tête : déplier le menu ne relance pas la lumière et ne la perd pas',
   const progress = () =>
     page.evaluate(() => Number(document.querySelector('.hero-trail path')?.getAnimations()[0]?.currentTime ?? -1));
   await expect.poll(progress).toBeGreaterThan(1500);
+  // Heure d'apparition de chaque « +montant »
+  await page.evaluate(() => {
+    (window as unknown as { pops: number[] }).pops = [];
+    new MutationObserver((m) =>
+      m.forEach((r) =>
+        r.addedNodes.forEach((n) => {
+          if ((n as Element).classList?.contains('hero-pop')) (window as unknown as { pops: number[] }).pops.push(performance.now());
+        }),
+      ),
+    ).observe(document.querySelector('.hero-art')!, { childList: true });
+  });
   for (const gap of [230, 80, 400]) {
     await page.getByRole('button', { name: /Réduire le menu|Ouvrir le menu/ }).click();
     await page.waitForTimeout(gap);
@@ -110,4 +121,8 @@ test('en-tête : déplier le menu ne relance pas la lumière et ne la perd pas',
     // La lumière reprend où elle était : elle ne retombe pas dans la pause de départ (1,2 s)
     expect(await progress()).toBeGreaterThan(1200);
   }
+  // Pas de rafale : les prix déjà dépassés ne réapparaissent pas tous d'un coup à la reprise
+  const pops = await page.evaluate(() => (window as unknown as { pops: number[] }).pops);
+  const burst = Math.max(0, ...pops.map((t) => pops.filter((x) => x >= t && x < t + 120).length));
+  expect(burst).toBeLessThanOrEqual(2);
 });

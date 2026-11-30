@@ -214,7 +214,7 @@ export function startHeroComet(art: HTMLElement, amounts: string[] = [], phase: 
   const last = new Map<HTMLElement, number>();
   let k = 0;
   let raf = 0;
-  let prevHead = -Infinity;
+  let prevHead: number | null = null;
   /** Position (en px le long du tracé) du point du tracé le plus proche, si le point est sur le tracé. */
   const along = (x: number, y: number): number | null => {
     let best = Infinity;
@@ -234,10 +234,17 @@ export function startHeroComet(art: HTMLElement, amounts: string[] = [], phase: 
     const t = Number(anims[0]!.currentTime ?? 0) - 1200;
     if (t < 0) return;
     const head = ((t % duration) / travel) * (total + TRAIL_PX) - 2;
-    // Nouveau tour : on repart du début
-    if (head < prevHead) prevHead = -Infinity;
-    const from = prevHead;
+    // Premier calcul après un démarrage ou une reprise (menu déplié…) : on se cale
+    // sur la position actuelle, sans afficher d'un coup les prix des points déjà dépassés
+    if (prevHead === null) {
+      prevHead = head;
+      return;
+    }
+    // Nouveau tour : on repart du début du tracé
+    const from = head < prevHead ? -Infinity : prevHead;
     prevHead = head;
+    // Saut de plus de 40 px (onglet revenu au premier plan, saccade) : pas de rafale d'étiquettes
+    if (head - Math.max(from, 0) > 40) return;
     if (head > total + 2) return;
     // La carte peut avoir défilé depuis le calcul du tracé
     const o0 = art.getBoundingClientRect();
