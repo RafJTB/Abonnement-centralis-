@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { DEFAULT_CATEGORIES, LEGACY_DEFAULT_COLORS, type Category, type Subscription, type Tombstone } from '../domain/model';
 import { DEFAULT_ALERT_SETTINGS, type AlertSettings } from '../domain/alerts';
+import type { Receipt } from '../receipts/model';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -25,6 +26,7 @@ export class AppDB extends Dexie {
   categories!: EntityTable<Category, 'id'>;
   settings!: EntityTable<Settings, 'key'>;
   tombstones!: EntityTable<Tombstone, 'id'>;
+  receipts!: EntityTable<Receipt, 'id'>;
 
   constructor(name = 'abonnements') {
     super(name);
@@ -50,6 +52,8 @@ export class AppDB extends Dexie {
       });
     // v3 : traces de suppression pour la synchronisation entre appareils.
     this.version(3).stores({ tombstones: 'id, kind' });
+    // v4 : tickets de caisse (onglet Courses)
+    this.version(4).stores({ receipts: 'id, date, store, updatedAt' });
     this.on('populate', async (tx) => {
       await tx.table('categories').bulkAdd(DEFAULT_CATEGORIES);
       await tx.table('settings').add(DEFAULT_SETTINGS);

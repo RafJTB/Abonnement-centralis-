@@ -1,4 +1,5 @@
 import { categorySchema, subscriptionSchema, type Category, type Subscription } from '../model';
+import { readReceipt, type Receipt } from '../../receipts/model';
 
 export const EXPORT_APP_ID = 'abonnements';
 export const EXPORT_VERSION = 1;
@@ -9,15 +10,21 @@ export interface ExportFile {
   exportedAt: string;
   categories: Category[];
   subscriptions: Subscription[];
+  /** Tickets de caisse (onglet Courses). Absent des fichiers plus anciens. */
+  receipts?: Receipt[];
 }
 
-export function toExportJSON(data: { categories: Category[]; subscriptions: Subscription[] }, now = new Date()): string {
+export function toExportJSON(
+  data: { categories: Category[]; subscriptions: Subscription[]; receipts?: Receipt[] },
+  now = new Date(),
+): string {
   const file: ExportFile = {
     app: EXPORT_APP_ID,
     version: EXPORT_VERSION,
     exportedAt: now.toISOString(),
     categories: data.categories,
     subscriptions: data.subscriptions,
+    ...(data.receipts ? { receipts: data.receipts } : {}),
   };
   return JSON.stringify(file, null, 2);
 }
@@ -31,15 +38,24 @@ export interface ImportIssue {
 export interface ParsedImport {
   categories: Category[];
   subscriptions: Subscription[];
+  /** null : le fichier ne contient pas de tickets (on ne touche pas à ceux de l'appareil). */
+  receipts?: Receipt[] | null;
   issues: ImportIssue[];
 }
 
-function readEnvelope(raw: unknown): { version: number; categories: unknown[]; subscriptions: unknown[] } | null {
+function readEnvelope(
+  raw: unknown,
+): { version: number; categories: unknown[]; subscriptions: unknown[]; receipts: unknown[] | null } | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (r.app !== EXPORT_APP_ID || !Number.isInteger(r.version) || !Array.isArray(r.subscriptions)) return null;
   if (r.categories !== undefined && !Array.isArray(r.categories)) return null;
-  return { version: r.version as number, categories: (r.categories as unknown[] | undefined) ?? [], subscriptions: r.subscriptions };
+  return {
+    version: r.version as number,
+    categories: (r.categories as unknown[] | undefined) ?? [],
+    subscriptions: r.subscriptions,
+    receipts: Array.isArray(r.receipts) ? r.receipts : null,
+  };
 }
 
 /**
@@ -78,5 +94,15 @@ export function parseExportJSON(text: string): ParsedImport {
     }
   });
 
-  return { categories, subscriptions, issues };
+  let receipts: Receipt[] | null = null;
+  if (env.receipts) {
+    receipts = [];
+    env.receipts.forEach((x, i) => {
+      const r = readReceipt(x);
+      if (r) receipts!.push(r);
+      else issues.push({ row: i + 1, message: 'Ticket de caisse ignoré : contenu invalide' });
+    });
+  }
+
+  return { categories, subscriptions, receipts, issues };
 }

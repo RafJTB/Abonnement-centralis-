@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
-import { isAiReady, loadAiSettings, providerName, subscribeAiSettings } from '../../assistant/aiSettings';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { isAiReady, providerName, useAiSettings } from '../../assistant/aiSettings';
 import { ask, clearConversation, useConversation } from '../../assistant/conversation';
 import { SUGGESTIONS, type Reply, type ReplyAction } from '../../assistant/localEngine';
 import type { ISODate } from '../../domain/dates';
@@ -61,12 +61,7 @@ function AiText({ text }: { text: string }) {
   );
 }
 
-const useAiSettings = () => useSyncExternalStore(subscribeAiSettings, loadAiSettingsCached);
-let cache = loadAiSettings();
-subscribeAiSettings(() => (cache = loadAiSettings()));
-function loadAiSettingsCached() {
-  return cache;
-}
+
 
 export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate, onSettings }: Props) {
   const conversation = useConversation();

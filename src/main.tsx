@@ -7,6 +7,7 @@ import './styles/tokens.css';
 import './styles/app.css';
 import './styles/nav.css';
 import './styles/workspace.css';
+import './styles/groceries.css';
 
 // Retour de la connexion Google, ou renouvellement silencieux (la page part alors chez Google).
 if (bootSync()) {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type Route = 'accueil' | 'abonnements' | 'agenda' | 'reglages';
-export const ROUTES: Route[] = ['accueil', 'abonnements', 'agenda', 'reglages'];
+export type Route = 'accueil' | 'abonnements' | 'agenda' | 'courses' | 'reglages';
+export const ROUTES: Route[] = ['accueil', 'abonnements', 'agenda', 'courses', 'reglages'];
 
 function read(): Route {
   const h = window.location.hash.replace(/^#\/?/, '');

@@ -5,3 +5,5 @@ coverage
 .DS_Store
 test-results
 playwright-report
+# Moteur de lecture des tickets, copié depuis node_modules au build
+public/tesseract

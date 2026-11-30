@@ -7,7 +7,7 @@ export function isoIn(days: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export async function nav(page: Page, name: 'Accueil' | 'Abonnements' | 'Agenda' | 'Réglages') {
+export async function nav(page: Page, name: 'Accueil' | 'Abonnements' | 'Agenda' | 'Courses' | 'Réglages') {
   await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(name === 'Accueil' ? /Bonjour|Bonsoir/ : name);
 }

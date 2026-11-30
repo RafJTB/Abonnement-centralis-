@@ -9,6 +9,7 @@ import {
 } from '../domain/model';
 import { toExportJSON, type ParsedImport } from '../domain/io/json';
 import { DEFAULT_SETTINGS, db as defaultDb, type AppDB, type Settings } from './db';
+import type { Receipt, ReceiptInput } from '../receipts/model';
 
 /** Champs saisis dans le formulaire (le reste est géré ici). */
 export type SubscriptionInput = Omit<
@@ -131,11 +132,43 @@ export function createRepository(db: AppDB = defaultDb) {
       await db.settings.put({ ...cur, ...patch, ...stamp, key: 'app' });
     },
 
+    /* -------- Tickets de caisse -------- */
+
+    listReceipts: () => db.receipts.orderBy('date').reverse().toArray(),
+
+    async addReceipt(input: ReceiptInput): Promise<Receipt> {
+      const stamp = now();
+      const r: Receipt = { ...input, id: newId(), createdAt: stamp, updatedAt: stamp };
+      await db.receipts.put(r);
+      return r;
+    },
+
+    async updateReceipt(id: string, input: ReceiptInput): Promise<Receipt> {
+      const cur = await db.receipts.get(id);
+      if (!cur) throw new Error('Ticket introuvable');
+      const r: Receipt = { ...input, id, createdAt: cur.createdAt, updatedAt: now() };
+      await db.receipts.put(r);
+      return r;
+    },
+
+    /** Supprime et renvoie le ticket, pour pouvoir annuler. */
+    async deleteReceipt(id: string): Promise<Receipt | undefined> {
+      const cur = await db.receipts.get(id);
+      await db.receipts.delete(id);
+      return cur;
+    },
+
+    restoreReceipt: (r: Receipt) => db.receipts.put(r),
+
     /* -------- Import / export -------- */
 
     async exportJSON(): Promise<string> {
-      const [categories, subscriptions] = await Promise.all([db.categories.toArray(), db.subscriptions.toArray()]);
-      return toExportJSON({ categories, subscriptions });
+      const [categories, subscriptions, receipts] = await Promise.all([
+        db.categories.toArray(),
+        db.subscriptions.toArray(),
+        db.receipts.toArray(),
+      ]);
+      return toExportJSON({ categories, subscriptions, receipts });
     },
 
     async markBackupDone(): Promise<void> {
@@ -151,8 +184,13 @@ export function createRepository(db: AppDB = defaultDb) {
      * Tout se fait dans une transaction : en cas d'erreur, rien n'est modifié.
      */
     async applyImport(data: ParsedImport, mode: 'merge' | 'replace'): Promise<{ added: number; updated: number }> {
-      return db.transaction('rw', db.subscriptions, db.categories, db.tombstones, async () => {
+      return db.transaction('rw', [db.subscriptions, db.categories, db.tombstones, db.receipts], async () => {
         const stamp = now();
+        // Tickets : seulement si le fichier en contient (un ancien export ne les efface pas)
+        if (data.receipts) {
+          if (mode === 'replace') await db.receipts.clear();
+          await db.receipts.bulkPut(data.receipts);
+        }
         const importedIds = new Set(data.subscriptions.map((s) => s.id));
         if (mode === 'replace') {
           // Ce qui disparaît doit aussi disparaître sur les autres appareils

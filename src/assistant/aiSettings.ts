@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 /**
  * Réglages de l'IA externe, propres à cet appareil (jamais synchronisés : la clé reste ici).
  */
@@ -52,3 +53,15 @@ export function subscribeAiSettings(l: () => void) {
 export const isAiReady = (s: AiSettings) => s.provider !== 'none' && s.apiKey.trim().length > 10;
 
 export const providerName = (p: AiProvider) => (p === 'claude' ? 'Claude (Anthropic)' : p === 'gemini' ? 'Gemini (Google)' : 'aucune');
+
+// Instantané stable pour React (useSyncExternalStore exige le même objet tant que rien ne change)
+let snapshot: AiSettings | null = null;
+subscribeAiSettings(() => (snapshot = loadAiSettings()));
+function getSnapshot(): AiSettings {
+  return (snapshot ??= loadAiSettings());
+}
+
+/** Réglages de l'IA, mis à jour en direct quand ils changent. */
+export function useAiSettings(): AiSettings {
+  return useSyncExternalStore(subscribeAiSettings, getSnapshot, getSnapshot);
+}

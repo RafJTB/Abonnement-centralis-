@@ -18,6 +18,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
       { route: 'accueil', label: 'Accueil', short: 'Accueil', icon: 'home' },
       { route: 'abonnements', label: 'Abonnements', short: 'Abos', icon: 'list' },
       { route: 'agenda', label: 'Agenda', short: 'Agenda', icon: 'cal' },
+      { route: 'courses', label: 'Courses', short: 'Courses', icon: 'cart' },
     ],
   },
   {
@@ -242,9 +243,16 @@ export function TabBar({ route, onNavigate, onAdd }: Props) {
         </button>
       </div>
 
-      <button type="button" className="fab" onClick={onAdd} aria-label="Ajouter un abonnement" title={collapsed ? 'Ajouter' : undefined}>
-        <Icon name="plus" size={26} stroke={2.4} />
-        <span className="fab-label" aria-hidden="true">Ajouter</span>
+      {/* Sur la page Courses, le bouton principal scanne un ticket */}
+      <button
+        type="button"
+        className="fab"
+        onClick={onAdd}
+        aria-label={route === 'courses' ? 'Scanner un ticket' : 'Ajouter un abonnement'}
+        title={collapsed ? (route === 'courses' ? 'Scanner' : 'Ajouter') : undefined}
+      >
+        <Icon name={route === 'courses' ? 'camera' : 'plus'} size={route === 'courses' ? 23 : 26} stroke={route === 'courses' ? 2.1 : 2.4} />
+        <span className="fab-label" aria-hidden="true">{route === 'courses' ? 'Scanner' : 'Ajouter'}</span>
       </button>
 
       {SECTIONS.map((s) => (

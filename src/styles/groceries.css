@@ -1,0 +1,77 @@
+/* ================================================================== */
+/* Onglet Courses : tickets de caisse et dépenses alimentaires          */
+/* ================================================================== */
+
+.page-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.groceries .page-head { margin-bottom: 4px; }
+.groceries-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .groceries-grid { grid-template-columns: 1fr; } }
+
+/* Histogramme 6 mois */
+.g-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; gap: 10px; height: 190px; padding: 8px 4px 0; }
+.g-bars li { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
+.g-bar {
+  width: min(100%, 44px); border-radius: 10px 10px 4px 4px; flex: none; max-height: calc(100% - 44px);
+  background: linear-gradient(180deg, rgb(52 211 153 / 0.85), rgb(5 150 105 / 0.35));
+  transition: height 0.6s var(--ease);
+}
+.g-bar[data-current] { background: linear-gradient(180deg, #6ee7b7, #059669); box-shadow: 0 10px 24px -10px #059669; }
+.g-bar-value { font-size: 11.5px; font-weight: 650; color: var(--text-2); white-space: nowrap; }
+.g-bar-label { font-size: 12px; color: var(--text-3); }
+
+/* Rayons : barre empilée + légende */
+.g-stack { display: flex; height: 14px; border-radius: 99px; overflow: hidden; gap: 2px; margin: 6px 2px 12px; }
+.g-stack i { display: block; min-width: 3px; }
+.g-legend { display: grid; gap: 6px; margin: 0 2px; }
+.g-legend li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(40px, auto); align-items: center; gap: 9px; font-size: 13.5px; }
+.g-legend .g-pct { white-space: nowrap; }
+.g-legend li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-legend .num { font-weight: 600; }
+.g-legend .g-pct { color: var(--text-3); font-weight: 500; text-align: right; font-size: 12.5px; }
+.g-store-icon { color: var(--text-3); }
+.g-sub { font: 600 13.5px var(--font); color: var(--text-2); margin: 14px 2px 8px; }
+.g-sub::first-letter { text-transform: uppercase; }
+.g-sub .num { color: var(--text-3); font-weight: 500; }
+.g-month + .g-month { margin-top: 4px; }
+
+/* Fenêtre « Scanner un ticket » */
+.scan-pick { display: grid; gap: 16px; }
+.scan-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.scan-btn {
+  position: relative; display: grid; place-items: center; gap: 10px; padding: 26px 12px; border-radius: 18px; cursor: pointer;
+  border: 1.5px dashed var(--line-2); background: rgb(var(--ov) / 0.04); color: var(--text); font-weight: 600; font-size: 14.5px; text-align: center;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.15s var(--ease);
+}
+.scan-btn:hover { background: rgb(var(--ov) / 0.08); border-color: rgb(var(--accent-rgb) / 0.5); }
+.scan-btn:active { transform: scale(0.98); }
+.scan-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scan-btn.primary { border-style: solid; border-color: transparent; color: #fff; background: linear-gradient(140deg, #34d399, #059669); box-shadow: 0 14px 30px -14px #059669; }
+.scan-btn.primary:hover { filter: brightness(1.06); }
+.scan-tips { display: flex; gap: 8px; align-items: flex-start; color: var(--text-2); font-size: 13.5px; line-height: 1.45; }
+.scan-tips svg { flex: none; margin-top: 2px; color: var(--accent-text); }
+.scan-tips.subtle { color: var(--text-3); font-size: 12.5px; }
+.notice.error { background: rgb(242 107 121 / 0.14); color: var(--err-text); }
+.notice.warn { background: rgb(242 178 76 / 0.14); color: var(--warn-text); }
+
+.scan-reading { display: grid; gap: 14px; justify-items: center; text-align: center; }
+.scan-preview { max-height: 46vh; max-width: 100%; border-radius: 14px; box-shadow: var(--shadow); object-fit: contain; }
+.scan-progress { width: 100%; display: grid; gap: 8px; font-size: 13.5px; color: var(--text-2); }
+.scan-progress .bar { height: 8px; }
+.scan-progress .bar i { background: linear-gradient(90deg, #34d399, #059669); }
+
+/* Vérification du ticket */
+.receipt-lines { display: grid; gap: 8px; margin-bottom: 8px; }
+.receipt-line { display: grid; grid-template-columns: minmax(0, 1fr) 80px minmax(0, 176px) 32px; gap: 6px; align-items: center; }
+.receipt-line .input { height: 40px; font-size: 14px; padding: 0 10px; }
+.receipt-line select.input { font-size: 13px; padding-right: 26px; }
+.receipt-line .price { text-align: right; }
+@media (max-width: 560px) {
+  .receipt-line { grid-template-columns: minmax(0, 1fr) 78px 32px; }
+  .receipt-line select { grid-column: 1 / 3; grid-row: 2; height: 34px; font-size: 13px; }
+  .receipt-line { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+}
+.field-hint.warn { color: var(--warn-text); }
+.btn.ghost.danger { color: var(--err-text); }
+.raw-text summary { cursor: pointer; font-size: 13px; color: var(--text-3); }
+.raw-text pre { margin-top: 8px; padding: 10px 12px; max-height: 220px; overflow: auto; border-radius: 12px; background: rgb(var(--ov) / 0.06); font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; color: var(--text-2); }
+@media (max-width: 760px) { .scan-head-btn { display: none; } }

@@ -10,7 +10,9 @@ import { VitePWA } from 'vite-plugin-pwa';
  */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // wasm-unsafe-eval : le moteur de lecture des tickets (WebAssembly), servi par l'appli elle-même
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
@@ -67,7 +69,19 @@ export default defineConfig({
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // Polices non latines et grandes icônes (utiles seulement à l'installation) : pas de précache
-        globIgnores: ['**/inter-cyrillic*', '**/inter-greek*', '**/inter-vietnamese*', '**/inter-latin-ext*', 'icons/icon-512.png', 'icons/maskable-512.png'],
+        globIgnores: [
+          '**/inter-cyrillic*', '**/inter-greek*', '**/inter-vietnamese*', '**/inter-latin-ext*',
+          'icons/icon-512.png', 'icons/maskable-512.png',
+          // Moteur de lecture des tickets (~5 Mo) : téléchargé au premier scan seulement, puis gardé hors ligne
+          'tesseract/**',
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/tesseract/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'tesseract', expiration: { maxEntries: 10 } },
+          },
+        ],
       },
     }),
   ],

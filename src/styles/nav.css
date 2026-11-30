@@ -29,12 +29,18 @@
 .nav-head, .nav-title, .nav-account, .fab-label { display: none; }
 .nav-section { display: contents; }
 
-/* Ordre sur téléphone : Accueil, Abonnements, +, Agenda, Réglages */
+/* Ordre sur téléphone : Accueil, Abonnements, +, Agenda, Courses, Réglages */
 .nav [data-tab='accueil'] { order: 1; }
 .nav [data-tab='abonnements'] { order: 2; }
 .nav .fab { order: 3; }
 .nav [data-tab='agenda'] { order: 4; }
-.nav [data-tab='reglages'] { order: 5; }
+.nav [data-tab='courses'] { order: 5; }
+.nav [data-tab='reglages'] { order: 6; }
+/* Six éléments sur téléphone : libellés courts (« Abos ») */
+@media (max-width: 760px) {
+  .nav .tab-label-long { display: none; }
+  .nav .tab-label-short { display: inline; }
+}
 
 .tab {
   position: relative; z-index: 1; flex: 1; max-width: 84px; min-width: 44px; height: 52px;

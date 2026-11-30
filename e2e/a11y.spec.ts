@@ -39,6 +39,16 @@ for (const theme of ['dark', 'light'] as const) {
       await page.keyboard.press('Escape');
       await nav(page, 'Agenda');
       await check('agenda');
+      await nav(page, 'Courses');
+      await check('courses vide');
+      await page.getByRole('main').getByRole('button', { name: /Saisir/ }).first().click();
+      await page.getByRole('dialog', { name: 'Nouveau ticket' }).getByLabel('Article 1', { exact: true }).fill('Pain');
+      await page.getByRole('dialog', { name: 'Nouveau ticket' }).getByLabel('Prix de l’article 1').fill('1,20');
+      await check('ticket');
+      await page.getByRole('dialog', { name: 'Nouveau ticket' }).getByRole('button', { name: 'Enregistrer' }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await page.waitForTimeout(6000); // laisse partir le toast
+      await check('courses');
       await nav(page, 'Réglages');
       await check('réglages');
       await page.getByRole('button', { name: /^Catégories/ }).click();

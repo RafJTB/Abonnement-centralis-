@@ -22,6 +22,7 @@ import { onSignedIn, useAutoSync } from './sync/controller';
 import { bootRedirect } from './sync/boot';
 import { contentKey } from './sync/merge';
 import { TabBar } from './ui/TabBar';
+import { formatEuros } from './domain/money';
 import { TopBar } from './ui/TopBar';
 import { Sheet } from './ui/Sheet';
 import { AssistantPanel } from './features/assistant/AssistantPanel';
@@ -29,6 +30,11 @@ import { QuickAnalysis } from './features/assistant/QuickAnalysis';
 import { ask as askAssistant } from './assistant/conversation';
 import { useFirstName, useMediaQuery, useOnline } from './hooks/usePrefs';
 import { ToastProvider, useToast } from './ui/Toast';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from './db/db';
+import { Groceries } from './features/groceries/Groceries';
+import { ReceiptSheet, type ReceiptSheetMode } from './features/groceries/ReceiptSheet';
+import type { ReceiptInput } from './receipts/model';
 
 function Shell() {
   const { subs, categories, settings, loaded } = useAppData();
@@ -43,6 +49,9 @@ function Shell() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [receiptMode, setReceiptMode] = useState<ReceiptSheetMode | null>(null);
+  const receipts = useLiveQuery(() => db.receipts.toArray(), []) ?? [];
+  const storeNames = useMemo(() => [...new Set(receipts.map((r) => r.store).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')), [receipts]);
   // Panneau « Analyse rapide + Assistant » : à droite dès 1024 px, sous la page sur tablette,
   // en panneau qui monte du bas sur téléphone (mêmes seuils que le Transcripteur)
   const docked = useMediaQuery('(min-width: 761px)');
@@ -113,6 +122,23 @@ function Shell() {
   const openAdd = () => {
     setEditingId(null);
     setFormOpen(true);
+  };
+
+  const saveReceipt = async (input: ReceiptInput, id?: string) => {
+    if (id) {
+      await repo.updateReceipt(id, input);
+      toast({ message: 'Ticket modifié' });
+    } else {
+      await repo.addReceipt(input);
+      toast({ message: `Ticket enregistré : ${formatEuros(input.totalCents)}` });
+    }
+    setReceiptMode(null);
+  };
+
+  const deleteReceipt = async (id: string) => {
+    setReceiptMode(null);
+    const removed = await repo.deleteReceipt(id);
+    if (removed) toast({ message: 'Ticket supprimé', actionLabel: 'Annuler', onAction: () => void repo.restoreReceipt(removed) });
   };
 
   const submit = async (input: SubscriptionInput) => {
@@ -191,7 +217,7 @@ function Shell() {
   return (
     <div className="app">
       <Backdrop />
-      <TabBar route={route} onNavigate={go} onAdd={openAdd} />
+      <TabBar route={route} onNavigate={go} onAdd={route === 'courses' ? () => setReceiptMode({ kind: 'scan' }) : openAdd} />
       <div className="workspace">
       <TopBar
         subs={subs}
@@ -233,6 +259,15 @@ function Shell() {
           <SubscriptionList subs={subs} categories={categories} today={today} onOpen={setDetailId} onAdd={openAdd} />
         )}
         {route === 'agenda' && <Agenda subs={subs} categories={categories} today={today} onOpen={setDetailId} />}
+        {route === 'courses' && (
+          <Groceries
+            receipts={receipts}
+            today={today}
+            onScan={() => setReceiptMode({ kind: 'scan' })}
+            onManual={() => setReceiptMode({ kind: 'manual' })}
+            onOpen={(r) => setReceiptMode({ kind: 'edit', receipt: r })}
+          />
+        )}
         {route === 'reglages' && (
           <Settings subs={subs} categories={categories} settings={settings} today={today} onExportCalendar={() => void doExportCalendar()} />
         )}
@@ -287,6 +322,15 @@ function Shell() {
           setDetailId(null);
           void withUndo(`${detail.name} supprimé`, detail, () => repo.deleteSubscription(detail.id));
         }}
+      />
+
+      <ReceiptSheet
+        mode={receiptMode}
+        today={today}
+        stores={storeNames}
+        onClose={() => setReceiptMode(null)}
+        onSave={saveReceipt}
+        onDelete={(id) => void deleteReceipt(id)}
       />
 
       <SubscriptionForm
