@@ -7,7 +7,7 @@ import { useResolvedTheme } from '../../hooks/useTheme';
 import { Icon } from '../../ui/Icon';
 import { foldSlices } from '../dashboard/CategoryDonut';
 
-const SIZE = 128;
+const SIZE = 138;
 const STROKE = 16;
 
 /** Carte compacte « Analyse rapide » : répartition par catégorie, au mois ou à l'année. */

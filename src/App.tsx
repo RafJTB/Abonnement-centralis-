@@ -43,8 +43,12 @@ function Shell() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
-  // Panneau de droite (analyse + assistant) affiché en permanence sur grand écran
-  const docked = useMediaQuery('(min-width: 1440px)');
+  // Panneau « Analyse rapide + Assistant » : à droite dès 1024 px, sous la page sur tablette,
+  // en panneau qui monte du bas sur téléphone (mêmes seuils que le Transcripteur)
+  const docked = useMediaQuery('(min-width: 761px)');
+  const beside = useMediaQuery('(min-width: 1024px)');
+  // Accueil calé sur la hauteur de l'écran : seule la liste des prélèvements défile
+  const fit = useMediaQuery('(min-width: 1280px) and (min-height: 700px)');
   const firstName = useFirstName();
   const online = useOnline();
   const pwa = usePwaUpdate();
@@ -158,7 +162,9 @@ function Shell() {
   const openAssistant = (question?: string) => {
     if (!docked) setAssistantOpen(true);
     if (question) void askAssistant(question, { subs, categories, today });
-    window.setTimeout(() => document.getElementById('assistant-input')?.focus(), docked ? 0 : 400);
+    // Sur tablette, l'assistant est sous la page : on y descend
+    if (docked && !beside) document.querySelector('.side .assistant')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => document.getElementById('assistant-input')?.focus({ preventScroll: docked && !beside }), docked ? 300 : 400);
   };
 
   const assistant = (
@@ -212,6 +218,7 @@ function Shell() {
             today={today}
             firstName={firstName}
             sidePanel={docked}
+            fit={fit}
             onAdd={openAdd}
             onOpen={setDetailId}
             onSeeAgenda={() => go('agenda')}

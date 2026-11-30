@@ -22,12 +22,13 @@ for (const theme of ['dark', 'light'] as const) {
       await page.getByRole('button', { name: /^Alertes/ }).click();
       await check('alertes');
       await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: 'Ouvrir l’assistant' }).click();
+      const openBtn = page.getByRole('button', { name: 'Ouvrir l’assistant' });
+      if (await openBtn.isVisible()) await openBtn.click();
       await page.getByRole('button', { name: 'Combien je paie par mois ?' }).click();
-      await page.keyboard.type('@net');
+      await page.getByLabel('Question pour l’assistant').fill('@net');
       await check('assistant');
       await page.keyboard.press('Escape');
-      await page.keyboard.press('Escape');
+      if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
       await nav(page, 'Abonnements');
       await check('liste');
       await page.getByRole('button', { name: /Netflix/ }).click();
@@ -42,7 +43,7 @@ for (const theme of ['dark', 'light'] as const) {
       await check('réglages');
       await page.getByRole('button', { name: /^Catégories/ }).click();
       await check('catégories');
-      await page.getByRole('button', { name: /Streaming/ }).click();
+      await page.getByRole('main').getByRole('button', { name: /Streaming/ }).click();
       await check('catégorie');
     });
 

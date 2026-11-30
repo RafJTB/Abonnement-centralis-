@@ -80,6 +80,16 @@ export function TopBar({ subs, categories, alertCount, assistantDocked, onOpenSu
 
   return (
     <div className="topbar">
+      <span className="topbar-logo" aria-hidden="true">
+        <svg viewBox="-150 -150 300 300" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M-110.9 -40.4 A118 118 0 0 1 87.7 -79" strokeWidth="30" />
+          <path d="M110.9 40.4 A118 118 0 0 1 -87.7 79" strokeWidth="30" />
+          <path d="M66 -103 L114 -76 L88 -30Z" fill="#fff" strokeWidth="10" />
+          <path d="M-66 103 L-114 76 L-88 30Z" fill="#fff" strokeWidth="10" />
+          <path d="M39 -37 A50 50 0 1 0 39 37" strokeWidth="22" />
+          <path d="M-62 -13 H8 M-62 15 H2" strokeWidth="18" />
+        </svg>
+      </span>
       <div className="topsearch glass">
         <Icon name="search" size={18} />
         <label htmlFor="topsearch" className="sr-only">Rechercher un abonnement</label>

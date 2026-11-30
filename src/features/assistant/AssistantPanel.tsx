@@ -190,7 +190,7 @@ export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate,
     <section className="assistant glass" aria-labelledby="assistant-title" style={{ '--c': '#ec4899' } as CSSProperties}>
       <header className="assistant-head">
         <span className="assistant-mark" aria-hidden="true">
-          <Icon name="sparkles" size={18} />
+          <Icon name="sparkles" size={22} />
         </span>
         <h2 id="assistant-title">Assistant</h2>
         <span className={`assistant-badge ${aiOn ? 'ai' : ''}`} title={aiOn ? `IA : ${providerName(ai.provider)}` : 'Répond sur cet appareil, hors ligne'}>
@@ -203,29 +203,28 @@ export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate,
         )}
       </header>
 
-      <div className="assistant-chips" role="group" aria-label="Suggestions">
-        {SUGGESTIONS.map((q) => (
-          <button key={q} type="button" className="chat-chip" onClick={() => send(q)} disabled={busy}>
-            {q}
-          </button>
-        ))}
-      </div>
-
       <div className="assistant-body" ref={listRef} aria-live="polite">
-        {conversation.length === 0 ? (
-          <div className="assistant-intro">
-            <div className="chat-row">
-              <span className="chat-avatar" aria-hidden="true">
-                <Icon name="sparkles" size={16} />
-              </span>
-              <p className="chat-bubble bot">
+        <div className="assistant-intro">
+          <div className="chat-row">
+            <span className="chat-avatar" aria-hidden="true">
+              <Icon name="sparkles" size={18} />
+            </span>
+            <div className="chat-hello">
+              <p>
                 Pose une question sur tes abonnements : je calcule à partir de tes données, sans rien envoyer.
                 {aiOn ? ` Pour les questions libres, je passe la main à ${providerName(ai.provider)}.` : ''}
               </p>
+              <div className="chat-chips" role="group" aria-label="Suggestions">
+                {SUGGESTIONS.map((q) => (
+                  <button key={q} type="button" className="chat-chip" onClick={() => send(q)} disabled={busy}>
+                    {q}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        ) : (
-          conversation.map((m) =>
+        </div>
+        {conversation.map((m) =>
             m.role === 'user' ? (
               <div key={m.id} className="chat-row user">
                 <p className="chat-bubble user">{m.text}</p>
@@ -257,8 +256,7 @@ export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate,
                 </div>
               </div>
             ),
-          )
-        )}
+          )}
       </div>
 
       <footer className="assistant-foot">
@@ -283,13 +281,18 @@ export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate,
         </div>
         <div className="ask">
           {mention && mentionResults.length > 0 && (
-            <ul className="mention-list" role="listbox" aria-label="Choisir un abonnement">
+            <ul id="mention-list" className="mention-list" role="listbox" aria-label="Choisir un abonnement">
               {mentionResults.map((s, i) => (
-                <li key={s.id} role="option" aria-selected={i === mention.index}>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickMention(s)}>
-                    <Avatar name={s.name} color={categories.find((c) => c.id === s.categoryId)?.color ?? '#8a8fa3'} size={24} />
-                    {s.name}
-                  </button>
+                <li
+                  key={s.id}
+                  id={`mention-${s.id}`}
+                  role="option"
+                  aria-selected={i === mention.index}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pickMention(s)}
+                >
+                  <Avatar name={s.name} color={categories.find((c) => c.id === s.categoryId)?.color ?? '#8a8fa3'} size={24} />
+                  {s.name}
                 </li>
               ))}
             </ul>
@@ -297,6 +300,11 @@ export function AssistantPanel({ subs, categories, today, onOpenSub, onNavigate,
           <label className="sr-only" htmlFor="assistant-input">Question pour l’assistant</label>
           <input
             id="assistant-input"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={!!mention && mentionResults.length > 0}
+            aria-controls={mention && mentionResults.length > 0 ? 'mention-list' : undefined}
+            aria-activedescendant={mention && mentionResults[mention.index] ? `mention-${mentionResults[mention.index]!.id}` : undefined}
             ref={inputRef}
             value={input}
             onChange={(e) => onChange(e.target.value)}

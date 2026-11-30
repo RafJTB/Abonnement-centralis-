@@ -3,7 +3,9 @@ import { clean, loadSamples } from './helpers';
 
 /** Ouvre l'assistant (tiroir sur mobile / ordinateur moyen) et renvoie son panneau. */
 async function openAssistant(page: Page) {
-  await page.getByRole('button', { name: 'Ouvrir l’assistant' }).click();
+  // Sur téléphone, un bouton l'ouvre ; dès 761 px, il est toujours affiché
+  const btn = page.getByRole('button', { name: 'Ouvrir l’assistant' });
+  if (await btn.isVisible()) await btn.click();
   const panel = page.getByRole('region', { name: 'Assistant' });
   await expect(panel).toBeVisible();
   return panel;
@@ -50,9 +52,10 @@ test('grand écran : panneau de droite toujours visible', async ({ page, isMobil
   expect((await side.boundingBox())?.y).toBe(before?.y);
 });
 
+// Mesures relevées sur le Transcripteur IA (mêmes blocs, mêmes écrans)
 for (const [w, h, tileW, tileH, listH, assistantH] of [
-  [1920, 1080, 295, 109, 439, 752],
-  [1440, 900, 175, 140, 228, 572],
+  [1920, 1080, 295, 85, 463, 752],
+  [1440, 900, 175, 105, 263, 572],
 ] as const) {
   test(`accueil ${w}×${h} : dimensions du Transcripteur, page à hauteur d'écran`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'grand écran uniquement');
@@ -70,10 +73,11 @@ for (const [w, h, tileW, tileH, listH, assistantH] of [
     const hero = await box('.hero-card');
     near(hero.height, 190);
     near(hero.y, 78);
+    near(hero.x, 296);
     const kpi = await box('.kpi');
     near(kpi.width, tileW);
-    near(kpi.height, tileH);
-    near((await box('.panel-up')).height, listH);
+    near(kpi.height, tileH, 8); // dépend de la longueur des textes
+    near((await box('.panel-up')).height, listH, 8);
     const insights = await box('.panel-insights');
     near(insights.height, 204);
     const quick = await box('.side .quick');

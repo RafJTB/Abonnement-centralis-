@@ -15,7 +15,7 @@ export async function nav(page: Page, name: 'Accueil' | 'Abonnements' | 'Agenda'
 export async function loadSamples(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Explorer avec des exemples' }).click();
-  await expect(page.getByText('Par mois, lissé')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Coût de tes abonnements' })).toBeVisible();
 }
 
 export async function addSubscription(

@@ -20,6 +20,8 @@ interface Props {
   firstName: string;
   /** Le panneau de droite (analyse + assistant) est-il affiché ? Sinon, l'analyse rapide vient ici. */
   sidePanel: boolean;
+  /** Accueil calé sur la hauteur de l'écran (grand écran) : la liste défile seule. */
+  fit: boolean;
   onAdd: () => void;
   onOpen: (id: string) => void;
   onSeeAgenda: () => void;
@@ -33,17 +35,15 @@ interface Props {
 function Kpi({ icon, from, to, value, label, badge }: { icon: IconName; from: string; to: string; value: string; label: string; badge?: ReactNode }) {
   return (
     <div className="kpi glass" style={{ '--c': from } as CSSProperties}>
-      <div className="kpi-in">
-        <span className="sq lg" style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}>
-          <Icon name={icon} size={22} />
-        </span>
-        <div className="kpi-text">
-          <div className="kpi-value num">{value}</div>
-          <div className="kpi-foot">
-            <span className="kpi-label">{label}</span>
-            {badge}
-          </div>
-        </div>
+      <span className="sq lg" style={{ background: `linear-gradient(140deg, ${from}, ${to})`, boxShadow: `0 10px 24px -12px ${to}` }}>
+        <Icon name={icon} size={24} />
+      </span>
+      <div className="kpi-text">
+        <b className="kpi-value num">{value}</b>
+        <small className="kpi-foot">
+          <span className="kpi-label">{label}</span>
+          {badge}
+        </small>
       </div>
     </div>
   );
@@ -54,27 +54,15 @@ function Trend({ tone = 'neutral', children }: { tone?: 'up' | 'down' | 'neutral
   return <span className={`trend ${tone} num`}>{children}</span>;
 }
 
-/** Forme d'onde décorative de l'en-tête : 56 barres animées, puis une trace et un point lumineux. */
-const WAVE = Array.from({ length: 56 }, (_, i) => {
-  const env = Math.sin((i / 55) * Math.PI) * 0.75 + 0.25;
-  const n = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-  return {
-    h: Math.round(Math.max(8, Math.min(46, 46 * env * (0.55 + Math.abs(n) * 0.45)))),
-    d: 0.7 + ((i * 37) % 10) / 10.9,
-    o: -(((i * 53) % 17) / 10),
-  };
-});
+/** Forme d'onde de l'en-tête (mêmes 56 barres que le Transcripteur) : hauteur, durée, décalage. */
+const WAVE: [number, number, number][] = [[0.35,0.84,-0.98],[0.48,1.18,-0.55],[0.6,1.16,-0.06],[0.77,0.76,-0.14],[0.83,1.44,-0.19],[0.8,1.26,-1.42],[0.85,1.06,-1.46],[0.65,1.47,-0.43],[0.56,0.81,-0.46],[0.45,0.86,-0.87],[0.44,1.04,-0.82],[0.54,0.75,-0.31],[0.76,1.08,-0.47],[0.84,1.11,-0.45],[0.94,1.33,-0.37],[0.87,1.17,-1.31],[0.84,0.96,-1.47],[0.61,1.08,-1.14],[0.49,1.14,-0.06],[0.36,1.39,-0.86],[0.54,0.98,-1.04],[0.68,1.22,-0.68],[0.85,1.55,-0.71],[0.89,0.75,-1.05],[0.91,1.59,-1.23],[0.78,1.05,-1.0],[0.65,1.12,-0.25],[0.56,0.75,-1.15],[0.43,0.92,-0.59],[0.44,0.77,-0.67],[0.59,1.5,-1.23],[0.79,0.95,-0.62],[0.79,1.5,-1.44],[0.78,0.86,-0.35],[0.79,1.14,-0.88],[0.74,0.7,-0.63],[0.66,1.21,-1.43],[0.55,1.16,-0.93],[0.36,0.75,-1.35],[0.53,1.49,-1.2],[0.64,1.06,-0.16],[0.81,0.76,-0.1],[0.78,0.85,-0.51],[0.75,0.7,-0.23],[0.74,1.03,-0.04],[0.82,1.25,-0.22],[0.58,1.01,-0.55],[0.45,1.46,-1.49],[0.4,1.14,-0.13],[0.46,1.01,-0.4],[0.59,0.85,-0.03],[0.6,1.18,-0.22],[0.48,0.72,-0.79],[0.44,1.48,-1.04],[0.26,1.03,-0.25],[0.18,1.18,-1.17]];
 
 function Waveform() {
   return (
-    <div className="wave" aria-hidden="true">
-      <div className="wave-bars">
-        {WAVE.map((b, i) => (
-          <i key={i} style={{ height: b.h, animationDuration: `${b.d.toFixed(2)}s`, animationDelay: `${b.o.toFixed(2)}s` }} />
-        ))}
-      </div>
-      <span className="wave-trace" />
-      <span className="wave-dot" />
+    <div className="hero-eq" aria-hidden="true">
+      {WAVE.map(([h, d, dl], i) => (
+        <i key={i} style={{ '--i': i, '--h': h, '--d': `${d}s`, '--dl': `${dl}s` } as CSSProperties} />
+      ))}
     </div>
   );
 }
@@ -106,17 +94,17 @@ function Sparkline({ values }: { values: number[] }) {
 
 /** Mini-anneau : part des 3 plus chers dans le total mensuel. */
 function MiniRing({ parts }: { parts: { color: string; share: number }[] }) {
-  const S = 76;
-  const R = 30;
+  const S = 86;
+  const R = 36;
   const C = 2 * Math.PI * R;
   let off = 0;
   return (
     <svg width={S} height={S} viewBox={`0 0 ${S} ${S}`} aria-hidden="true" className="mini-ring">
-      <circle cx={S / 2} cy={S / 2} r={R} fill="none" stroke="rgb(var(--ov) / 0.08)" strokeWidth="10" />
+      <circle cx={S / 2} cy={S / 2} r={R} fill="none" stroke="rgb(var(--ov) / 0.08)" strokeWidth="12" />
       {parts.map((p, i) => {
         const len = Math.max(p.share * C - 2, 0.5);
         const el = (
-          <circle key={i} cx={S / 2} cy={S / 2} r={R} fill="none" stroke={p.color} strokeWidth="10" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-off} transform={`rotate(-90 ${S / 2} ${S / 2})`} />
+          <circle key={i} cx={S / 2} cy={S / 2} r={R} fill="none" stroke={p.color} strokeWidth="12" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-off} transform={`rotate(-90 ${S / 2} ${S / 2})`} />
         );
         off += p.share * C;
         return el;
@@ -125,16 +113,33 @@ function MiniRing({ parts }: { parts: { color: string; share: number }[] }) {
   );
 }
 
-/** Tuile 3D décorative (même dessin que l'icône de l'appli). */
-function HeroMark() {
+/** Décor de l'en-tête : ondes, anneau en orbite, étincelles et tuile du logo. */
+function HeroArt() {
   return (
-    <div className="hero-mark" aria-hidden="true">
+    <div className="hero-art" aria-hidden="true">
+      <svg className="hero-waves" viewBox="0 0 520 220" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="hw" x1="0" x2="1">
+            <stop offset="0" stopColor="#8b7cff" stopOpacity="0" />
+            <stop offset=".5" stopColor="#8b7cff" stopOpacity=".55" />
+            <stop offset="1" stopColor="#c4b5fd" stopOpacity=".1" />
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#hw)" strokeWidth="1.2">
+          <path d="M0 120C80 60 140 180 230 110S380 40 520 120" />
+          <path d="M0 130C90 70 150 170 240 120S390 60 520 130" />
+          <path d="M0 140C100 90 160 160 250 130S400 80 520 140" />
+          <path d="M0 110C70 50 130 190 220 100S370 30 520 110" />
+          <path d="M0 150C110 110 170 150 260 140S410 100 520 150" />
+          <path d="M0 100C60 40 120 200 210 90S360 20 520 100" />
+        </g>
+      </svg>
       <span className="hero-orbit" />
       <span className="hero-spark s1" />
       <span className="hero-spark s2" />
       <span className="hero-spark s3" />
-      <div className="hero-mark-tile">
-        <svg viewBox="-150 -150 300 300" width="64%" height="64%" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
+      <span className="hero-tile">
+        <svg viewBox="-150 -150 300 300" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
           <path d="M-110.9 -40.4 A118 118 0 0 1 87.7 -79" strokeWidth="30" />
           <path d="M110.9 40.4 A118 118 0 0 1 -87.7 79" strokeWidth="30" />
           <path d="M66 -103 L114 -76 L88 -30Z" fill="#fff" strokeWidth="10" />
@@ -142,13 +147,13 @@ function HeroMark() {
           <path d="M39 -37 A50 50 0 1 0 39 37" strokeWidth="22" />
           <path d="M-62 -13 H8 M-62 15 H2" strokeWidth="18" />
         </svg>
-      </div>
+      </span>
     </div>
   );
 }
 
 export function Dashboard(props: Props) {
-  const { subs, categories, settings, today, firstName, sidePanel, onAdd, onOpen, onSeeAgenda, onSeeList, onLoadSample, onOpenAlerts, onOpenAssistant, onPickCategory } = props;
+  const { subs, categories, settings, today, firstName, sidePanel, fit, onAdd, onOpen, onSeeAgenda, onSeeList, onLoadSample, onOpenAlerts, onOpenAssistant, onPickCategory } = props;
   const totals = recurringTotals(subs, today);
   const month = monthCharges(subs, today);
   const upcoming = upcomingCharges(subs, today, 30);
@@ -157,17 +162,6 @@ export function Dashboard(props: Props) {
   const byId = new Map(subs.map((s) => [s.id, s]));
   const cats = new Map(categories.map((c) => [c.id, c]));
   const hello = firstName ? `${greeting().replace(' !', '')} ${firstName} !` : greeting();
-
-  const phoneHeader = (
-    <div className="page-tools phone-only">
-      <button type="button" className={`icon-btn glass ${alerts.length ? 'has-alert' : ''}`} onClick={onOpenAlerts} aria-label={alerts.length ? `Alertes : ${alerts.length}` : 'Alertes'}>
-        <Icon name="bell" size={21} />
-      </button>
-      <button type="button" className="icon-btn glass" onClick={() => onOpenAssistant()} aria-label="Ouvrir l’assistant">
-        <Icon name="sparkles" size={20} />
-      </button>
-    </div>
-  );
 
   if (subs.length === 0) {
     return (
@@ -213,33 +207,32 @@ export function Dashboard(props: Props) {
   const topShare = totals.monthlyCents ? top.reduce((a, t) => a + t.m, 0) / totals.monthlyCents : 0;
   const trials = subs.filter((x) => x.status === 'active' && !!x.trialEndDate && x.trialEndDate >= today).length;
   const paused = subs.filter((x) => x.status === 'paused').length;
-  const shown = sidePanel ? upcoming : upcoming.slice(0, 6);
+  const shown = fit ? upcoming : upcoming.slice(0, 6);
 
   return (
     <div className="view dashboard">
       <section className="hero-card glass" aria-label="Coût de tes abonnements">
         <div className="hero-content">
-          <div className="hero-top">
-            <h1 className="page-title">{hello}</h1>
-            {phoneHeader}
-          </div>
+          <h1 className="page-title">
+            {hello} <span aria-hidden="true">👋</span>
+          </h1>
           <p className="hero-lead">
-            Tes abonnements : <strong className="num">{formatEuros(totals.monthlyCents)} par mois</strong>, soit{' '}
+            Tes abonnements te coûtent <strong className="num">{formatEuros(totals.monthlyCents)} par mois</strong>, soit{' '}
             <span className="num">{formatEuros(totals.annualCents)}</span> par an.
           </p>
           <Waveform />
         </div>
-        <HeroMark />
+        <HeroArt />
       </section>
 
       <div className="kpis">
-        <Kpi icon="wallet" from="#f472b6" to="#db2777" value={formatEuros(totals.monthlyCents)} label="Par mois, lissé" badge={<Trend>{formatEuros(Math.round(totals.annualCents / 100) * 100, { compact: true })}/an</Trend>} />
+        <Kpi icon="wallet" from="#f472b6" to="#db2777" value={formatEuros(totals.monthlyCents)} label="Par mois" badge={<Trend>{formatEuros(Math.round(totals.annualCents / 100) * 100, { compact: true })}/an</Trend>} />
         <Kpi
           icon="cal"
           from="#60a5fa"
           to="#2563eb"
           value={formatEuros(month.totalCents)}
-          label={`Prélevé en ${monthName(today)}`}
+          label={`En ${monthName(today)}`}
           badge={
             delta !== null && delta !== 0 ? (
               <Trend tone={delta > 0 ? 'up' : 'down'}>
@@ -254,12 +247,12 @@ export function Dashboard(props: Props) {
           from="#fbbf24"
           to="#d97706"
           value={String(totals.activeCount)}
-          label={plural(totals.activeCount, 'abonnement actif', 'abonnements actifs').replace(/^\d+ /, '')}
+          label={totals.activeCount > 1 ? 'Actifs' : 'Actif'}
           badge={trials ? <Trend>{plural(trials, 'essai', 'essais')}</Trend> : paused ? <Trend>{paused} en pause</Trend> : undefined}
         />
       </div>
 
-      {firstAlert && !sidePanel && (
+      {firstAlert && !fit && (
         <button type="button" className="alert glass" onClick={() => (alerts.length > 1 ? onOpenAlerts() : onOpen(firstAlert.subscriptionId))}>
           <span className="sq" style={{ background: 'linear-gradient(145deg, #fbbf24, #d97706)' }}>
             <Icon name={firstAlert.kind === 'trial-end' ? 'gift' : 'repeat'} size={19} />
@@ -299,7 +292,7 @@ export function Dashboard(props: Props) {
               return (
                 <li key={`${c.subscriptionId}-${c.date}`}>
                   <button type="button" className="row" onClick={() => onOpen(s.id)}>
-                    <Avatar name={s.name} color={cat?.color ?? '#64748b'} size={38} />
+                    <Avatar name={s.name} color={cat?.color ?? '#64748b'} size={44} />
                     <span className="row-main">
                       <span className="row-name">{s.name}</span>
                       <span className="row-meta">
@@ -372,7 +365,7 @@ export function Dashboard(props: Props) {
               {savingsMatch ? savingsMatch[1] : '0 €'}
               <small> /mois</small>
             </div>
-            <p className="insight-sub">{savingsMatch ? 'Essais, doublons et formules annuelles' : 'Rien d’évident à couper'}</p>
+            <p className="insight-sub">{savingsMatch ? 'Essais et doublons' : 'Rien d’évident à couper'}</p>
             <div className="insight-actions">
               <button type="button" className="chat-chip" onClick={() => onOpenAssistant('Où économiser ?')}>
                 <Icon name="sparkles" size={14} /> Demander à l’assistant
