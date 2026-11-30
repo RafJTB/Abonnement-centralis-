@@ -141,28 +141,58 @@
 .hero-bars i {
   position: absolute; bottom: 6%; width: 8px; margin-left: -4px; border-radius: 3px 3px 0 0;
   background: linear-gradient(180deg, rgb(99 102 241 / 0.55), rgb(99 102 241 / 0));
+  transform-origin: bottom; animation: hero-bar var(--d, 2s) ease-in-out var(--dl, 0s) infinite alternate;
 }
+@keyframes hero-bar { from { transform: scaleY(0.45); } to { transform: scaleY(1.05); } }
 :root[data-theme='light'] .hero-bars i { background: linear-gradient(180deg, rgb(99 102 241 / 0.35), rgb(99 102 241 / 0)); }
 .hero-curve { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 6px rgb(129 140 248 / 0.9)); }
+/* La courbe se dessine à l'arrivée, puis une lumière la parcourt en boucle */
+.hero-line { stroke-dasharray: 100; animation: hero-draw 1.8s var(--ease) both; }
+@keyframes hero-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.hero-comet { stroke-dasharray: 7 120; stroke-dashoffset: 7; opacity: 0.95; filter: drop-shadow(0 0 6px #c7d2fe); animation: hero-comet 4.5s linear 1.2s infinite; }
+@keyframes hero-comet { from { stroke-dashoffset: 7; } to { stroke-dashoffset: -100; } }
 .hero-node {
   position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
   background: #c7d2fe; box-shadow: 0 0 0 3px rgb(129 140 248 / 0.35), 0 0 14px 4px rgb(129 140 248 / 0.85);
-  animation: hero-pulse 3s ease-in-out infinite;
+  animation: hero-pulse 2.4s ease-in-out infinite;
 }
-.hero-node:nth-of-type(2n) { animation-delay: -1s; }
-.hero-node:nth-of-type(3n) { animation-delay: -2s; }
-@keyframes hero-pulse { 50% { box-shadow: 0 0 0 3px rgb(129 140 248 / 0.2), 0 0 8px 2px rgb(129 140 248 / 0.5); } }
+@keyframes hero-pulse {
+  50% { transform: scale(1.35); box-shadow: 0 0 0 5px rgb(129 140 248 / 0.18), 0 0 20px 6px rgb(129 140 248 / 0.95); }
+}
 
 /* Tuile € et anneau en orbite (l'anneau passe devant en bas, derrière en haut) */
 .hero-emblem { position: absolute; right: 6%; top: 50%; width: 260px; height: 150px; transform: translateY(-50%); }
 .hero-tile {
-  position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 30px;
-  display: grid; place-items: center; color: #fff; font: 800 68px/1 var(--font-display);
-  transform: perspective(500px) rotateY(-12deg) rotateX(6deg) rotate(-6deg);
-  background: linear-gradient(145deg, #a5b4fc, #6366f1 45%, #7c3aed);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45), inset 0 -10px 22px rgb(49 46 129 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.2) inset,
-    0 26px 60px -14px rgb(124 58 237 / 0.95), 0 0 60px rgb(129 140 248 / 0.45);
-  text-shadow: 0 4px 12px rgb(30 10 120 / 0.45);
+  position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px;
+  transform-style: preserve-3d; transform: perspective(600px) rotateY(-24deg) rotateX(14deg) rotate(-8deg);
+  animation: hero-float 6s ease-in-out infinite;
+}
+@keyframes hero-float {
+  50% { transform: perspective(600px) rotateY(-14deg) rotateX(8deg) rotate(-5deg) translateY(-5px); }
+}
+/* Épaisseur : une tranche plus sombre décalée derrière la face */
+.hero-tile-side {
+  position: absolute; inset: 0; border-radius: 30px; transform: translate3d(9px, 11px, -14px);
+  background: linear-gradient(145deg, #4338ca, #312e81 60%, #1e1b4b);
+  box-shadow: 0 30px 60px -12px rgb(76 29 149 / 0.95), 0 0 70px rgb(129 140 248 / 0.45);
+}
+.hero-tile-face {
+  position: absolute; inset: 0; border-radius: 30px; overflow: hidden; display: grid; place-items: center;
+  background: linear-gradient(145deg, #c7d2fe 0%, #818cf8 28%, #6366f1 58%, #7c3aed 100%);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.65), inset 2px 0 0 rgb(255 255 255 / 0.3),
+    inset 0 -12px 22px rgb(49 46 129 / 0.55), inset -8px 0 16px rgb(76 29 149 / 0.35),
+    1px 1px 0 #5b52e6, 2px 2px 0 #554ce0, 3px 3px 0 #4f46d8, 4px 4px 0 #4940cf, 5px 5px 0 #433ac6, 6px 6px 0 #3d34bd;
+}
+/* Reflet brillant en haut à gauche */
+.hero-tile-shine {
+  position: absolute; left: -20%; top: -35%; width: 90%; height: 80%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.55), transparent); transform: rotate(-20deg);
+}
+.hero-tile-face b {
+  position: relative; color: #fff; font: 800 68px/1 var(--font-display);
+  /* € en relief : tranches décalées puis ombre portée */
+  text-shadow: 1px 1px 0 #d6d3ff, 2px 2px 0 #b9b4fb, 3px 3px 0 #9d96f2, 4px 4px 0 #8279e6, 6px 8px 14px rgb(30 10 120 / 0.55);
 }
 .hero-orbit {
   position: absolute; left: 50%; top: 50%; width: 250px; height: 92px; margin: -46px 0 0 -125px; border-radius: 50%;
@@ -175,7 +205,20 @@
 .hero-emblem .o2 { left: 92.1%; top: 15%; }
 .hero-emblem .o3 { left: 71.1%; top: 67.3%; }
 .hero-emblem .o4 { left: 28.9%; top: 32.7%; }
-@media (prefers-reduced-motion: reduce) { .hero-node { animation: none; } }
+/* Les points tournent sur l'anneau (ellipse 250 × 92 inclinée de −20°) */
+@supports (offset-path: path('M0 0 L1 1')) {
+  .hero-emblem .hero-node {
+    left: 0; top: 0; margin: 0; offset-rotate: 0deg;
+    offset-path: path('M247.5 32.3 A125 46 -20 1 1 12.5 117.7 A125 46 -20 1 1 247.5 32.3');
+    animation: hero-orbit 12s linear infinite, hero-pulse 2.4s ease-in-out infinite;
+  }
+  .hero-emblem .o1 { animation-delay: 0s, 0s; }
+  .hero-emblem .o2 { animation-delay: -3s, -0.6s; }
+  .hero-emblem .o3 { animation-delay: -6s, -1.2s; }
+  .hero-emblem .o4 { animation-delay: -9s, -1.8s; }
+}
+@keyframes hero-orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) { .hero-node, .hero-bars i, .hero-line, .hero-comet, .hero-tile, .hero-emblem .hero-node { animation: none !important; } .hero-comet { display: none; } }
 
 @media (min-width: 761px) and (max-width: 1279px) {
   .hero-card { padding: 24px 26px; }

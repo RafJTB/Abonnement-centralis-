@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { answer } from '../../assistant/localEngine';
 import { computeAlerts } from '../../domain/alerts';
 import { chargesBetween, monthCharges, monthlyCents, recurringTotals, upcomingCharges } from '../../domain/costs';
@@ -113,7 +113,8 @@ const BARS = Array.from({ length: 18 }, (_, i) => {
 });
 
 /** Courbe lisse (Catmull-Rom → Bézier) passant par les points. */
-function smoothPath(pts: [number, number][]): string {
+function smoothPath(raw: [number, number][], w = 100, h = 100): string {
+  const pts = raw.map(([x, y]) => [(x / 100) * w, (y / 100) * h] as [number, number]);
   let d = `M${pts[0]![0]} ${pts[0]![1]}`;
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[i - 1] ?? pts[i]!;
@@ -122,23 +123,36 @@ function smoothPath(pts: [number, number][]): string {
     const p3 = pts[i + 2] ?? p2;
     const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
     const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0]!.toFixed(2)} ${c1[1]!.toFixed(2)} ${c2[0]!.toFixed(2)} ${c2[1]!.toFixed(2)} ${p2[0]} ${p2[1]}`;
+    d += ` C${c1[0]!.toFixed(1)} ${c1[1]!.toFixed(1)} ${c2[0]!.toFixed(1)} ${c2[1]!.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
   }
   return d;
 }
-const CURVE_D = smoothPath(CURVE);
 
 function HeroArt() {
+  // La courbe est tracée à la taille réelle de la zone : traits nets et lumière animée le long du tracé
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 1000, h: 190 });
+  useEffect(() => {
+    const el = plotRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => {
+      const r = e!.contentRect;
+      if (r.width && r.height) setSize({ w: Math.round(r.width), h: Math.round(r.height) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const d = smoothPath(CURVE, size.w, size.h);
   return (
     <div className="hero-art" aria-hidden="true">
       <span className="hero-glow" />
-      <div className="hero-plot">
+      <div className="hero-plot" ref={plotRef}>
       <div className="hero-bars">
         {BARS.map((b, i) => (
-          <i key={i} style={{ left: `${b.x}%`, height: `${b.h}%` }} />
+          <i key={i} style={{ left: `${b.x}%`, height: `${b.h}%`, '--d': `${1.6 + ((i * 7) % 9) / 6}s`, '--dl': `${-((i * 5) % 11) / 4}s` } as CSSProperties} />
         ))}
       </div>
-      <svg className="hero-curve" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <svg className="hero-curve" viewBox={`0 0 ${size.w} ${size.h}`}>
         <defs>
           <linearGradient id="hero-curve-g" x1="0" x2="1">
             <stop offset="0" stopColor="#6366f1" stopOpacity="0.5" />
@@ -146,15 +160,22 @@ function HeroArt() {
             <stop offset="1" stopColor="#a5b4fc" />
           </linearGradient>
         </defs>
-        <path d={CURVE_D} fill="none" stroke="url(#hero-curve-g)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+        <path className="hero-line" d={d} pathLength={100} fill="none" stroke="url(#hero-curve-g)" strokeWidth="2.5" strokeLinecap="round" />
+        <path className="hero-comet" d={d} pathLength={100} fill="none" stroke="#e0e7ff" strokeWidth="3.5" strokeLinecap="round" />
       </svg>
-      {NODES.map((n) => (
-        <span key={n} className="hero-node" style={{ left: `${CURVE[n]![0]}%`, top: `${CURVE[n]![1]}%` }} />
+      {NODES.map((n, i) => (
+        <span key={n} className="hero-node" style={{ left: `${CURVE[n]![0]}%`, top: `${CURVE[n]![1]}%`, animationDelay: `${(i * 0.37).toFixed(2)}s` }} />
       ))}
       </div>
       <div className="hero-emblem">
         <span className="hero-orbit" />
-        <span className="hero-tile">€</span>
+        <span className="hero-tile">
+          <span className="hero-tile-side" />
+          <span className="hero-tile-face">
+            <span className="hero-tile-shine" />
+            <b>€</b>
+          </span>
+        </span>
         <span className="hero-orbit front" />
         <span className="hero-node o1" />
         <span className="hero-node o2" />
