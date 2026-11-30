@@ -14,7 +14,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com",
+  "connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://api.anthropic.com https://generativelanguage.googleapis.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",

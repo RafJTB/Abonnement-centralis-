@@ -22,6 +22,12 @@ for (const theme of ['dark', 'light'] as const) {
       await page.getByRole('button', { name: /^Alertes/ }).click();
       await check('alertes');
       await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Ouvrir l’assistant' }).click();
+      await page.getByRole('button', { name: 'Combien je paie par mois ?' }).click();
+      await page.keyboard.type('@net');
+      await check('assistant');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
       await nav(page, 'Abonnements');
       await check('liste');
       await page.getByRole('button', { name: /Netflix/ }).click();
@@ -38,6 +44,18 @@ for (const theme of ['dark', 'light'] as const) {
       await check('catégories');
       await page.getByRole('button', { name: /Streaming/ }).click();
       await check('catégorie');
+    });
+
+    test('0 violation sur grand écran (panneau de droite)', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'grand écran uniquement');
+      await page.setViewportSize({ width: 1600, height: 900 });
+      await loadSamples(page);
+      await page.waitForTimeout(6000);
+      await page.getByRole('button', { name: 'Prochains prélèvements', exact: true }).click();
+      await page.waitForTimeout(150);
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+      const summary = r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`);
+      expect(summary, summary.join('\n')).toEqual([]);
     });
   });
 }

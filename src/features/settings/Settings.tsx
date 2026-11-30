@@ -13,6 +13,8 @@ import { useToast } from '../../ui/Toast';
 import { plural } from '../format';
 import { CategoriesSheet } from './CategoriesSheet';
 import { SyncSection } from './SyncSection';
+import { AssistantSettings } from './AssistantSettings';
+import { IMPORT_FLAG, setFirstName, useFirstName } from '../../hooks/usePrefs';
 import { useSyncState } from '../../sync/controller';
 import { saveFile, stampedName } from './download';
 
@@ -29,6 +31,17 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
   { key: 'light', label: 'Clair', icon: 'sun' },
   { key: 'dark', label: 'Sombre', icon: 'moon' },
 ];
+
+/** Prénom affiché dans le message d'accueil (« Bonjour Rafael ! »). */
+function FirstNameField() {
+  const name = useFirstName();
+  return (
+    <div className="field name-field">
+      <label className="field-label" htmlFor="first-name">Ton prénom (pour l’accueil)</label>
+      <input id="first-name" className="input" value={name} maxLength={30} onChange={(e) => setFirstName(e.target.value)} placeholder="Facultatif" autoComplete="given-name" />
+    </div>
+  );
+}
 
 const PANEL_K_KEY = 'abonnements.panelK';
 
@@ -109,6 +122,20 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
 
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted, () => setPersisted(null));
+  }, []);
+
+  // Arrivée depuis « Importer un fichier » (accueil) : on ouvre directement le sélecteur
+  useEffect(() => {
+    let flag = false;
+    try {
+      flag = sessionStorage.getItem(IMPORT_FLAG) === '1';
+      sessionStorage.removeItem(IMPORT_FLAG);
+    } catch {
+      /* ignoré */
+    }
+    if (!flag) return;
+    document.getElementById('s-data')?.scrollIntoView({ block: 'center' });
+    fileRef.current?.click();
   }, []);
 
   const exportAs = async (kind: 'json' | 'csv') => {
@@ -214,10 +241,13 @@ export function Settings({ subs, categories, settings, today, onExportCalendar }
             ))}
           </div>
           <PanelOpacity />
+          <FirstNameField />
         </div>
       </section>
 
       <SyncSection />
+
+      <AssistantSettings />
 
       {!install.installed && (install.canPrompt || install.needsManualSteps) && (
         <section className="settings-group" aria-labelledby="s-app">

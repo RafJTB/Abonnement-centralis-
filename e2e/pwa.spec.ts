@@ -4,7 +4,7 @@ import { addSubscription, nav } from './helpers';
 test.describe('PWA', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'service worker testé sur Chromium');
 
-  test('fonctionne hors ligne après la première visite, données comprises', async ({ page, context }) => {
+  test('fonctionne hors ligne après la première visite, données comprises', async ({ page, context, isMobile }) => {
     await page.goto('/');
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
@@ -19,7 +19,9 @@ test.describe('PWA', () => {
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/Bonjour|Bonsoir/);
     await nav(page, 'Abonnements');
-    await expect(page.getByRole('button', { name: /Hors ligne/ })).toBeVisible();
+    await expect(
+      isMobile ? page.getByRole('status').filter({ hasText: 'Hors ligne' }) : page.getByRole('button', { name: 'Hors ligne : ouvrir les réglages' }),
+    ).toBeVisible();
     // Navigation directe vers une autre « page » hors ligne
     await page.goto('/#/agenda');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Agenda');

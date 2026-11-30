@@ -22,6 +22,12 @@ import { onSignedIn, useAutoSync } from './sync/controller';
 import { bootRedirect } from './sync/boot';
 import { contentKey } from './sync/merge';
 import { TabBar } from './ui/TabBar';
+import { TopBar } from './ui/TopBar';
+import { Sheet } from './ui/Sheet';
+import { AssistantPanel } from './features/assistant/AssistantPanel';
+import { QuickAnalysis } from './features/assistant/QuickAnalysis';
+import { ask as askAssistant } from './assistant/conversation';
+import { IMPORT_FLAG, useFirstName, useMediaQuery, useOnline } from './hooks/usePrefs';
 import { ToastProvider, useToast } from './ui/Toast';
 
 function Shell() {
@@ -36,6 +42,11 @@ function Shell() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  // Panneau de droite (analyse + assistant) affiché en permanence sur grand écran
+  const docked = useMediaQuery('(min-width: 1440px)');
+  const firstName = useFirstName();
+  const online = useOnline();
   const pwa = usePwaUpdate();
 
   // Synchronisation : déclenchée 2,5 s après toute modification locale
@@ -139,26 +150,84 @@ function Shell() {
     );
   }
 
+  const pickCategory = (id: string) => {
+    presetListCategory(id);
+    go('abonnements');
+  };
+
+  const openAssistant = (question?: string) => {
+    if (!docked) setAssistantOpen(true);
+    if (question) void askAssistant(question, { subs, categories, today });
+    window.setTimeout(() => document.getElementById('assistant-input')?.focus(), docked ? 0 : 400);
+  };
+
+  const assistant = (
+    <AssistantPanel
+      subs={subs}
+      categories={categories}
+      today={today}
+      onOpenSub={(id) => {
+        setAssistantOpen(false);
+        setDetailId(id);
+      }}
+      onNavigate={(r) => {
+        setAssistantOpen(false);
+        go(r);
+      }}
+      onSettings={() => {
+        setAssistantOpen(false);
+        go('reglages');
+        window.setTimeout(() => document.getElementById('s-ai')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+      }}
+    />
+  );
+
   return (
     <div className="app">
       <Backdrop />
       <TabBar route={route} onNavigate={go} onAdd={openAdd} />
+      <div className="workspace">
+      <TopBar
+        subs={subs}
+        categories={categories}
+        alertCount={alerts.length}
+        assistantDocked={docked}
+        onOpenSub={setDetailId}
+        onOpenAlerts={() => setAlertsOpen(true)}
+        onOpenAssistant={() => openAssistant()}
+        onSettings={() => go('reglages')}
+      />
+      <div className="workspace-body">
       <main className="main" key={route}>
+        {!online && (
+          <p className="offline-chip phone-only" role="status">
+            Hors ligne : tes données restent disponibles
+          </p>
+        )}
         {route === 'accueil' && (
           <Dashboard
             subs={subs}
             categories={categories}
             settings={settings}
             today={today}
+            firstName={firstName}
+            sidePanel={docked}
             onAdd={openAdd}
+            onImport={() => {
+              try {
+                sessionStorage.setItem(IMPORT_FLAG, '1');
+              } catch {
+                /* ignoré */
+              }
+              go('reglages');
+            }}
             onOpen={setDetailId}
             onSeeAgenda={() => go('agenda')}
+            onSeeList={() => go('abonnements')}
             onLoadSample={() => void loadSample()}
             onOpenAlerts={() => setAlertsOpen(true)}
-            onPickCategory={(id) => {
-              presetListCategory(id);
-              go('abonnements');
-            }}
+            onOpenAssistant={openAssistant}
+            onPickCategory={pickCategory}
           />
         )}
         {route === 'abonnements' && (
@@ -169,6 +238,20 @@ function Shell() {
           <Settings subs={subs} categories={categories} settings={settings} today={today} onExportCalendar={() => void doExportCalendar()} />
         )}
       </main>
+      {docked && (
+        <aside className="side" aria-label="Analyse et assistant">
+          <QuickAnalysis subs={subs} categories={categories} onPick={pickCategory} />
+          {assistant}
+        </aside>
+      )}
+      </div>
+      </div>
+
+      {!docked && (
+        <Sheet open={assistantOpen} onClose={() => setAssistantOpen(false)} title="Assistant" hideTitle variant="drawer">
+          {assistant}
+        </Sheet>
+      )}
 
       <AlertsSheet
         open={alertsOpen}

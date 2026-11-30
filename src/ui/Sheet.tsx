@@ -9,6 +9,8 @@ interface SheetProps {
   hideTitle?: boolean;
   children: ReactNode;
   footer?: ReactNode;
+  /** drawer : panneau latéral pleine hauteur (assistant). */
+  variant?: 'drawer';
 }
 
 const CLOSE_MS = 220;
@@ -17,7 +19,7 @@ const CLOSE_MS = 220;
  * Panneau qui monte du bas sur mobile, fenêtre centrée sur grand écran.
  * Repose sur <dialog> : focus piégé, Échap et arrière-plan inerte gérés par le navigateur.
  */
-export function Sheet({ open, onClose, title, hideTitle, children, footer }: SheetProps) {
+export function Sheet({ open, onClose, title, hideTitle, children, footer, variant }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
@@ -47,7 +49,7 @@ export function Sheet({ open, onClose, title, hideTitle, children, footer }: She
   return (
     <dialog
       ref={ref}
-      className={`sheet ${closing ? 'is-closing' : ''}`}
+      className={`sheet ${variant ?? ''} ${closing ? 'is-closing' : ''}`}
       aria-labelledby="sheet-title"
       onCancel={(e) => {
         e.preventDefault();

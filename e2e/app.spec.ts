@@ -8,7 +8,7 @@ test.describe('premier lancement', () => {
     await addSubscription(page, { name: 'Netflix', price: '13,49' });
     await expect(page.getByText('Netflix ajouté')).toBeVisible();
     const hero = page.getByRole('region', { name: 'Coût de tes abonnements' });
-    await expect.poll(async () => clean(await hero.textContent())).toContain('13,49 €/mois');
+    await expect.poll(async () => clean(await hero.textContent())).toContain('13,49 € par mois');
     await expect.poll(async () => clean(await hero.textContent())).toContain('161,88 €');
   });
 
@@ -103,7 +103,7 @@ test.describe('liste', () => {
     const list = page.getByRole('list', { name: 'Liste des abonnements' });
     await expect(list.getByRole('listitem')).toHaveCount(10);
 
-    await page.getByRole('searchbox').fill('telephone');
+    await page.getByRole('main').getByRole('searchbox').fill('telephone');
     await expect(list.getByRole('listitem')).toHaveCount(1);
     await expect(list).toContainText('Forfait mobile');
     await page.getByRole('button', { name: 'Effacer la recherche' }).click();
@@ -127,7 +127,7 @@ test.describe('liste', () => {
     await loadSamples(page);
     await nav(page, 'Abonnements');
     await page.keyboard.press('Control+k');
-    await expect(page.getByRole('searchbox')).toBeFocused();
+    await expect(page.getByRole('main').getByRole('searchbox')).toBeFocused();
   });
 });
 

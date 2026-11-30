@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { loadSamples, nav } from './helpers';
 
-test('la légende du graphique ouvre la liste filtrée', async ({ page }) => {
+test('la légende de l’analyse rapide ouvre la liste filtrée', async ({ page }) => {
   await loadSamples(page);
-  const donut = page.getByRole('region', { name: 'Répartition par catégorie' });
-  await expect(donut.getByRole('button', { name: /^Alimentation : 65,22/ })).toBeVisible();
+  const donut = page.getByRole('region', { name: 'Analyse rapide' });
+  await expect(donut.getByRole('button', { name: 'Alimentation : 41 %' })).toBeVisible();
   await donut.getByRole('button', { name: /^Streaming/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Abonnements');
   const list = page.getByRole('list', { name: 'Liste des abonnements' });
@@ -55,10 +55,10 @@ test('catégories : créer, renommer, supprimer', async ({ page }) => {
   await nav(page, 'Réglages');
   await page.getByRole('button', { name: /^Catégories/ }).click();
   await page.getByRole('button', { name: 'Nouvelle catégorie' }).click();
-  await page.getByLabel('Nom').fill('Streaming');
+  await page.getByLabel('Nom', { exact: true }).fill('Streaming');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Une catégorie porte déjà ce nom.')).toBeVisible();
-  await page.getByLabel('Nom').fill('Banque');
+  await page.getByLabel('Nom', { exact: true }).fill('Banque');
   await page.getByRole('radio', { name: 'Vert' }).check();
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('button', { name: /Banque/ })).toBeVisible();
