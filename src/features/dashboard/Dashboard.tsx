@@ -54,19 +54,6 @@ function Trend({ tone = 'neutral', children }: { tone?: 'up' | 'down' | 'neutral
   return <span className={`trend ${tone} num`}>{children}</span>;
 }
 
-/** Forme d'onde de l'en-tête (mêmes 56 barres que le Transcripteur) : hauteur, durée, décalage. */
-const WAVE: [number, number, number][] = [[0.35,0.84,-0.98],[0.48,1.18,-0.55],[0.6,1.16,-0.06],[0.77,0.76,-0.14],[0.83,1.44,-0.19],[0.8,1.26,-1.42],[0.85,1.06,-1.46],[0.65,1.47,-0.43],[0.56,0.81,-0.46],[0.45,0.86,-0.87],[0.44,1.04,-0.82],[0.54,0.75,-0.31],[0.76,1.08,-0.47],[0.84,1.11,-0.45],[0.94,1.33,-0.37],[0.87,1.17,-1.31],[0.84,0.96,-1.47],[0.61,1.08,-1.14],[0.49,1.14,-0.06],[0.36,1.39,-0.86],[0.54,0.98,-1.04],[0.68,1.22,-0.68],[0.85,1.55,-0.71],[0.89,0.75,-1.05],[0.91,1.59,-1.23],[0.78,1.05,-1.0],[0.65,1.12,-0.25],[0.56,0.75,-1.15],[0.43,0.92,-0.59],[0.44,0.77,-0.67],[0.59,1.5,-1.23],[0.79,0.95,-0.62],[0.79,1.5,-1.44],[0.78,0.86,-0.35],[0.79,1.14,-0.88],[0.74,0.7,-0.63],[0.66,1.21,-1.43],[0.55,1.16,-0.93],[0.36,0.75,-1.35],[0.53,1.49,-1.2],[0.64,1.06,-0.16],[0.81,0.76,-0.1],[0.78,0.85,-0.51],[0.75,0.7,-0.23],[0.74,1.03,-0.04],[0.82,1.25,-0.22],[0.58,1.01,-0.55],[0.45,1.46,-1.49],[0.4,1.14,-0.13],[0.46,1.01,-0.4],[0.59,0.85,-0.03],[0.6,1.18,-0.22],[0.48,0.72,-0.79],[0.44,1.48,-1.04],[0.26,1.03,-0.25],[0.18,1.18,-1.17]];
-
-function Waveform() {
-  return (
-    <div className="hero-eq" aria-hidden="true">
-      {WAVE.map(([h, d, dl], i) => (
-        <i key={i} style={{ '--i': i, '--h': h, '--d': `${d}s`, '--dl': `${dl}s` } as CSSProperties} />
-      ))}
-    </div>
-  );
-}
-
 /** Courbe des 6 derniers mois (prélèvements réels). */
 function Sparkline({ values }: { values: number[] }) {
   const W = 200;
@@ -113,42 +100,87 @@ function MiniRing({ parts }: { parts: { color: string; share: number }[] }) {
   );
 }
 
-/** Décor de l'en-tête : ondes, anneau en orbite, étincelles et tuile du logo. */
+/* Décor de l'en-tête : courbe lumineuse à points, barres en fond, tuile « € » en orbite.
+   Coordonnées en % de la carte (x, y), relevées sur la maquette. */
+const CURVE: [number, number][] = [
+  [0, 92], [13, 72], [25, 88], [34, 78], [40, 81], [55, 41], [62, 49], [73, 21], [80, 30], [88, 16], [100, 8],
+];
+const NODES = [1, 2, 3, 4, 5, 6, 7, 8];
+const BARS = Array.from({ length: 18 }, (_, i) => {
+  const t = i / 17;
+  const wobble = [0.55, 0.8, 0.62, 1, 0.7, 0.9, 0.58, 0.95][i % 8]!;
+  return { x: 46 + t * 29, h: 12 + (18 + t * 34) * wobble };
+});
+
+/** Courbe lisse (Catmull-Rom → Bézier) passant par les points. */
+function smoothPath(pts: [number, number][]): string {
+  let d = `M${pts[0]![0]} ${pts[0]![1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i]!;
+    const p1 = pts[i]!;
+    const p2 = pts[i + 1]!;
+    const p3 = pts[i + 2] ?? p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0]!.toFixed(2)} ${c1[1]!.toFixed(2)} ${c2[0]!.toFixed(2)} ${c2[1]!.toFixed(2)} ${p2[0]} ${p2[1]}`;
+  }
+  return d;
+}
+const CURVE_D = smoothPath(CURVE);
+
 function HeroArt() {
   return (
     <div className="hero-art" aria-hidden="true">
-      <svg className="hero-waves" viewBox="0 0 520 220" preserveAspectRatio="none">
+      <span className="hero-glow" />
+      <div className="hero-plot">
+      <div className="hero-bars">
+        {BARS.map((b, i) => (
+          <i key={i} style={{ left: `${b.x}%`, height: `${b.h}%` }} />
+        ))}
+      </div>
+      <svg className="hero-curve" viewBox="0 0 100 100" preserveAspectRatio="none">
         <defs>
-          <linearGradient id="hw" x1="0" x2="1">
-            <stop offset="0" stopColor="#8b7cff" stopOpacity="0" />
-            <stop offset=".5" stopColor="#8b7cff" stopOpacity=".55" />
-            <stop offset="1" stopColor="#c4b5fd" stopOpacity=".1" />
+          <linearGradient id="hero-curve-g" x1="0" x2="1">
+            <stop offset="0" stopColor="#6366f1" stopOpacity="0.5" />
+            <stop offset="0.45" stopColor="#818cf8" />
+            <stop offset="1" stopColor="#a5b4fc" />
           </linearGradient>
         </defs>
-        <g fill="none" stroke="url(#hw)" strokeWidth="1.2">
-          <path d="M0 120C80 60 140 180 230 110S380 40 520 120" />
-          <path d="M0 130C90 70 150 170 240 120S390 60 520 130" />
-          <path d="M0 140C100 90 160 160 250 130S400 80 520 140" />
-          <path d="M0 110C70 50 130 190 220 100S370 30 520 110" />
-          <path d="M0 150C110 110 170 150 260 140S410 100 520 150" />
-          <path d="M0 100C60 40 120 200 210 90S360 20 520 100" />
-        </g>
+        <path d={CURVE_D} fill="none" stroke="url(#hero-curve-g)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
       </svg>
-      <span className="hero-orbit" />
-      <span className="hero-spark s1" />
-      <span className="hero-spark s2" />
-      <span className="hero-spark s3" />
-      <span className="hero-tile">
-        <svg viewBox="-150 -150 300 300" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M-110.9 -40.4 A118 118 0 0 1 87.7 -79" strokeWidth="30" />
-          <path d="M110.9 40.4 A118 118 0 0 1 -87.7 79" strokeWidth="30" />
-          <path d="M66 -103 L114 -76 L88 -30Z" fill="#fff" strokeWidth="10" />
-          <path d="M-66 103 L-114 76 L-88 30Z" fill="#fff" strokeWidth="10" />
-          <path d="M39 -37 A50 50 0 1 0 39 37" strokeWidth="22" />
-          <path d="M-62 -13 H8 M-62 15 H2" strokeWidth="18" />
-        </svg>
-      </span>
+      {NODES.map((n) => (
+        <span key={n} className="hero-node" style={{ left: `${CURVE[n]![0]}%`, top: `${CURVE[n]![1]}%` }} />
+      ))}
+      </div>
+      <div className="hero-emblem">
+        <span className="hero-orbit" />
+        <span className="hero-tile">€</span>
+        <span className="hero-orbit front" />
+        <span className="hero-node o1" />
+        <span className="hero-node o2" />
+        <span className="hero-node o3" />
+        <span className="hero-node o4" />
+      </div>
     </div>
+  );
+}
+
+/** Petite icône « courbe en hausse » à côté du titre. */
+function TrendIcon() {
+  return (
+    <svg className="hero-title-icon" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id="hero-icon-g" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stopColor="#818cf8" />
+          <stop offset="1" stopColor="#60a5fa" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke="url(#hero-icon-g)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 24 L11 15 L17 20 L28 8" />
+        <path d="M21 8 H28 V15" />
+        <path d="M4 29 H28" opacity="0.5" />
+      </g>
+    </svg>
   );
 }
 
@@ -214,13 +246,12 @@ export function Dashboard(props: Props) {
       <section className="hero-card glass" aria-label="Coût de tes abonnements">
         <div className="hero-content">
           <h1 className="page-title">
-            {hello} <span aria-hidden="true">👋</span>
+            {hello} <TrendIcon />
           </h1>
           <p className="hero-lead">
-            Tes abonnements te coûtent <strong className="num">{formatEuros(totals.monthlyCents)} par mois</strong>, soit{' '}
+            Tes abonnements : <strong className="num">{formatEuros(totals.monthlyCents)} par mois</strong>, soit{' '}
             <span className="num">{formatEuros(totals.annualCents)}</span> par an.
           </p>
-          <Waveform />
         </div>
         <HeroArt />
       </section>
