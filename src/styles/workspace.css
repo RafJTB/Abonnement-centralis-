@@ -483,3 +483,24 @@ button.chat-item:hover { background: rgb(var(--ov) / 0.09); }
 /* La colonne de la légende ne prend que la place disponible (sinon elle s'élargit au texte) */
 .quick-legend { grid-template-columns: minmax(0, 1fr); }
 .quick-legend li { min-width: 0; }
+
+/* ---------- Portables, iPad et téléphones (< 1440 px) : logo et titres plus compacts ---------- */
+@media (max-width: 1439px) {
+  .page-title { font-size: 27px; }
+  .hero-card .page-title { font-size: 28px; gap: 10px; }
+  .hero-title-icon { width: 28px; height: 28px; }
+  .hero-lead { font-size: 15px; margin-top: 8px; }
+  .hero-card { min-height: 170px; }
+  /* Logo € et anneau réduits d'un tiers, collés au bord droit */
+  .hero-emblem { right: 2%; transform: translateY(-50%) scale(0.64); transform-origin: right center; }
+  .hero-glow { width: 220px; height: 220px; }
+  .panel-head h2, .quick-head h2, .assistant-head h2 { font-size: 16px; }
+}
+@media (max-width: 760px) {
+  .page-title { font-size: 24px; }
+  .hero-card .page-title { font-size: 23px; gap: 8px; }
+  .hero-title-icon { width: 22px; height: 22px; }
+  .hero-lead { font-size: 14px; }
+  .hero-card { min-height: 150px; }
+  .panel-head h2 { font-size: 15.5px; }
+}
